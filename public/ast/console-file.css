@@ -1,0 +1,322 @@
+.h3_span_tellwhat {
+    height: 75px;
+    overflow-y: scroll;
+  }
+  
+  .h3_span_tellwhat::-webkit-scrollbar {
+    width: 6px;
+    color: #3498db;
+  }
+  
+  .inputs_pwdfile,
+  .login-form input,
+  .register-form input {
+    transition: border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+  }
+  
+  .inputs_pwdfile:focus,
+  .login-form input:focus,
+  .register-form input:focus {
+    border-color: #00fffc;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
+  }
+  
+  .inputs_pwdfile {
+    display: block;
+    color: rgb(34, 34, 34);
+    background: linear-gradient(142.99deg, rgba(217, 217, 217, 0.63) 15.53%, rgba(243, 243, 243, 0.63) 88.19%);
+    box-shadow: 0px 12px 24px -1px rgba(0, 0, 0, 0.18);
+    border-color: rgba(7, 4, 14, 0);
+    border-radius: 50px;
+    block-size: 20px;
+    margin: 7px auto;
+    padding: 18px 15px;
+    outline: none;
+    text-align: center;
+    width: 275px;
+    transition: 0.5s;
+  }
+  
+  .file-list {
+      background-color: white;
+      border-radius: 8px;
+      opacity: 0.8;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      overflow-y: scroll;
+      max-height: 350px;
+  }
+  .file-list::-webkit-scrollbar {
+      width: 10px;
+  }
+  
+  .file-list::-webkit-scrollbar-thumb {
+      background-color: #4a90e2;
+      border-radius: 5px;
+  }
+  .file-list h2 {
+      background-color: #4a90e2;
+      color: white;
+      padding: 10px 20px;
+      margin: 0;
+      font-size: 19px;
+  }
+  .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      border-bottom: 1px solid #eaeaea;
+      position: relative;
+      cursor: pointer;
+  }
+  
+  
+  .file-item:last-child {
+      border-bottom: none;
+  }
+  
+  .file-name {
+      font-weight: bold;
+      transition: color 0.3s, text-decoration 0.3s;
+  }
+  
+  .file-name:hover {
+      color: #4a90e2;
+      text-decoration: underline;
+  }
+  .file-back {
+      font-weight: bold;
+      transition: color 0.3s, text-decoration 0.3s;
+  }
+  
+  .file-back:hover {
+      color: #4a90e2;
+      text-decoration: underline;
+  }
+  .dic-name {
+      font-weight: bold;
+      transition: color 0.3s, text-decoration 0.3s;
+  }
+  
+  .dic-name:hover {
+      color: #4a90e2;
+      text-decoration: underline;
+  }
+  
+  .file-size {
+      color: #666;
+  }
+  
+  .file-date {
+      justify-content: center;
+      color: #999;
+  }
+  
+  .progress-container {
+      width: 15%;
+      background-color: #eaeaea;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 5px;
+      height: 5px;
+  }
+  
+  .progress-bar {
+      width: 0;
+      height: 100%;
+      background-color: #4a90e2;
+      transition: width 0.5s;
+  }
+  
+  .transfer-btn {
+      background-color: #4a90e2;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+  }
+  
+  .transfer-btn:hover {
+      background-color: #357ab8;
+  }
+  
+  
+  .custom-tooltip {
+  font-family: 'Noto Sans', sans-serif;
+  background-color: #4a90e2; 
+  color: white; 
+  padding: 8px 12px; 
+  border-radius: 6px; 
+  font-size: 13px; 
+  height: auto;
+  width: auto;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16); 
+  white-space: nowrap; 
+  position: absolute;
+  z-index: 1000;
+  }
+  
+  
+  .file-name-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+      max-width: 200px; 
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+  }
+  
+  
+  .file-name, .dic-name {
+      font-weight: bold;
+      transition: color 0.3s, text-decoration 0.3s;
+      margin-right: 10px; 
+  }
+  
+  
+  .file-name-tooltip {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background-color: #4a90e2;
+      color: white;
+      padding: 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 1000;
+  }
+  
+  .file-name-container:hover .file-name-tooltip {
+      opacity: 1;
+  }
+  
+  
+  .file-toolbar {
+      display: none;
+      align-items: center;
+      margin-left: 15px; 
+  }
+  .file-toolbar i{
+      margin-left: 12px;
+  }
+  .file-item:hover .file-toolbar {
+      display: flex;
+  }
+  
+  
+  .file-date {
+      justify-content: center;
+      color: #999;
+  }
+  
+  
+  * {
+      cursor: url('/ast/cursor/cursor1.png'), auto !important;
+    }
+    
+    .moveproduct {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      animation: fadeOutmove 1s linear forwards;
+      transform-origin: center;
+    }
+    
+    @keyframes fadeOutmove {
+      0% {
+          opacity: 1;
+          transform: scale(1) rotate(0deg);
+      }
+    
+      100% {
+          opacity: 0;
+          transform: scale(0.5) rotate(360deg);
+      }
+    }
+    
+    .ripple {
+      position: fixed; 
+      background: rgba(0, 0, 0, 0.3); 
+      border-radius: 50%; 
+      transform: scale(0); 
+      opacity: 1; 
+      pointer-events: none; 
+      animation: ripple-animation 0.5s ease-out forwards; 
+    }
+    
+    @keyframes ripple-animation {
+      0% {
+          transform: scale(0);
+          opacity: 1;
+      }
+      100% {
+          transform: scale(10); 
+          opacity: 0; 
+      }
+    }
+    button {
+        border: 0;
+        margin: 20px;
+        text-transform: uppercase;
+        font-size: 20px;
+        font-weight: bold;
+        padding: 15px 50px;
+        border-radius: 50px;
+        color: white;
+        outline: none;
+        position: relative;
+      }
+      
+      button:before{
+        content: '';
+        display: block;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.4) 50%);
+        background-size: 210% 100%;
+        background-position: right bottom;
+        height: 100%;
+        width: 100%;
+        position: absolute;
+        top: 0;
+        bottom:0;
+        right:0;
+        left: 0;
+        border-radius: 50px;
+        transition: all 1s;
+        -webkit-transition: all 1s;
+      }
+      
+      .green {
+         background-image: linear-gradient(to right, #25aae1, #40e495);
+         box-shadow: 0 4px 15px 0 rgba(49, 196, 190, 0.75);
+      }
+      
+      .purple {
+         background-image: linear-gradient(to right, #6253e1, #852D91);
+         box-shadow: 0 4px 15px 0 rgba(236, 116, 149, 0.75);
+      }
+      .yellow {
+         background-image: linear-gradient(to right, #f7b733, #fc4a1a);
+         box-shadow: 0 4px 15px 0 rgba(252, 103, 138, 0.75);
+      }
+      
+      .yellow:hover:before {
+        background-position: left bottom;
+      }
+        
+      .purple:hover:before {
+        background-position: left bottom;
+      }
+      
+      .green:hover:before {
+        background-position: left bottom;
+      }
+      body{
+        background-image: url(/ast/photo/background1.jpeg);
+      }
+      

@@ -1,0 +1,8 @@
+# P0 S-08: 配置与日志目录禁止 Web 直接访问
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

@@ -1,0 +1,22 @@
+body > aside{
+    background: linear-gradient(to right, rgba(255, 126, 95, 0.8), rgba(251, 180, 123, 0.8)) !important;
+}
+body > header{
+    background: linear-gradient(to right, rgba(255, 126, 95, 0.8), rgba(251, 180, 123, 0.8)) !important;
+}
+#mCSB_1_container > h2{
+    background: fixed linear-gradient(to right, rgba(255, 126, 95, 0.8), rgba(251, 180, 123, 0.8)) !important;
+}
+.lt_aside_nav dl dd a{
+    color: white !important;
+}
+.lt_aside_nav dl dd a :active{
+    color: rgb(185, 100, 100) !important;
+}
+.lt_aside_nav dl dd a:hover{
+    color: black !important;
+}
+
+#mCSB_1_container > ul > li:nth-child(5) > p{
+    background: fixed linear-gradient(to right, rgba(224, 218, 127, 0.8), rgba(251, 180, 123, 0.8)) !important;
+}

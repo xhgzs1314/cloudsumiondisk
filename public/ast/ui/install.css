@@ -1,0 +1,190 @@
+/* Installer page styles extracted from legacy inline block. */
+
+        body {
+            font-family: 'SF Pro Display', 'SF Pro Text', 'SF Pro Icons', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #b21f1f, #1a2a6c);
+            background-size: 600% 600%;
+            animation: gradient 15s ease infinite;
+            color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        @keyframes gradient {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        .container {
+            width: 90%;
+            max-width: 500px;
+            margin: 0 auto;
+            background-color: #282c34;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: fadeIn 1s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #82b1ff;
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.5);
+        }
+
+        label {
+            display: block;
+            text-align: center;
+            margin-bottom: 5px;
+            color: #82b1ff;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: none;
+            border-bottom: 2px solid #82b1ff;
+            background-color: transparent;
+            color: #f0f0f0;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            border-bottom-color: #fff;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px 20px;
+            background-color: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        button:active {
+            background-color: #004085;
+        }
+
+        .steps {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .step {
+            margin: 0 10px;
+            padding: 5px 10px;
+            background-color: #82b1ff;
+            color: #282c34;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .step.active {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        .step.disabled {
+            background-color: #555;
+            color: #888;
+        }
+
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        .step-content {
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .step-content.active {
+            opacity: 1;
+            display: block;
+        }
+
+
+        .steps .step {
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .steps .step.active {
+            background-color: #007bff;
+            color: #fff;
+
+        }
+
+        .steps .step.disabled {
+            background-color: #555;
+            color: #888;
+        }
+
+        .step-content {
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            transform: translateY(20px);
+            transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+        }
+
+        .step-content.active {
+            opacity: 1;
+            transform: translateY(0);
+            display: block;
+        }
+
+
+        .steps .step {
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .steps .step.active {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        .steps .step.disabled {
+            background-color: #555;
+            color: #888;
+        }
+
+        .swal2-html-container::-webkit-scrollbar {
+            display: none;
+        }
+    

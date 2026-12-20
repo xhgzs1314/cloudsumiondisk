@@ -1,0 +1,119 @@
+<?php
+/**
+ * 迁移框架验证（P2 A-04）
+ * 在独立测试库上验证：空库 up → down all → up；已有数据升级/回滚不丢行。
+ * 运行：php tests/integration/migration-test.php
+ * 测试库：默认 cloudsumion_migration_test（需当前数据库账号对其拥有权限）
+ */
+declare(strict_types=1);
+
+require dirname(__DIR__, 2) . '/bootstrap.php';
+
+use App\Support\Config;
+
+$testDb = getenv('CLOUD_TEST_DB_NAME') ?: 'cloudsumion_migration_test';
+$dbCfg = Config::db();
+$dsn = 'mysql:host=' . $dbCfg['host'] . ';dbname=' . $testDb . ';charset=utf8mb4';
+try {
+    $pdo = new PDO($dsn, (string)$dbCfg['user'], (string)$dbCfg['pass'], [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+} catch (Throwable $e) {
+    fwrite(STDERR, "SKIP migration test: cannot connect to test database $testDb: " . $e->getMessage() . "\n");
+    exit(2);
+}
+
+$pass = 0;
+$fail = 0;
+function check(string $name, bool $cond, string $detail = ''): void
+{
+    global $pass, $fail;
+    if ($cond) {
+        $pass++;
+        echo "PASS $name\n";
+    } else {
+        $fail++;
+        echo "FAIL $name" . ($detail !== '' ? " :: $detail" : '') . "\n";
+    }
+}
+
+function runMigrate(array $args): array
+{
+    $cmd = array_merge([PHP_BINARY, dirname(__DIR__, 2) . '/migrations/migrate.php'], $args);
+    $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    $proc = proc_open($cmd, $descriptors, $pipes);
+    if (!is_resource($proc)) {
+        return [1, '', 'proc_open failed'];
+    }
+    fclose($pipes[0]);
+    $out = stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $code = proc_close($proc);
+    return [$code, (string)$out, (string)$err];
+}
+
+function dropAllTables(PDO $pdo, string $db): void
+{
+    $stmt = $pdo->prepare('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = ?');
+    $stmt->execute([$db, 'BASE TABLE']);
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $table) {
+        $pdo->exec('DROP TABLE IF EXISTS `' . str_replace('`', '``', (string)$table) . '`');
+    }
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+}
+
+function tableNames(PDO $pdo, string $db): array
+{
+    $stmt = $pdo->prepare('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = ?');
+    $stmt->execute([$db, 'BASE TABLE']);
+    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+$expectedTables = ['cdk', 'dic', 'files', 'orders', 'report', 'user', 'users', 'shares', 'audit_log', 'migrations'];
+
+// 1. 空库升级
+dropAllTables($pdo, $testDb);
+[$code, $out, $err] = runMigrate(['up', '--database=' . $testDb]);
+check('empty db migrate up exit 0', $code === 0, $out . $err);
+$tables = tableNames($pdo, $testDb);
+$missing = array_values(array_diff($expectedTables, $tables));
+check('empty db has full schema', empty($missing), 'missing=' . implode(',', $missing));
+$cols = $pdo->query("SHOW COLUMNS FROM `user`")->fetchAll(PDO::FETCH_COLUMN);
+check('user has status/role/timestamps', !array_diff(['status', 'role', 'password_algo', 'created_at', 'updated_at'], $cols));
+$orderCols = $pdo->query("SHOW COLUMNS FROM `orders`")->fetchAll(PDO::FETCH_COLUMN);
+check('orders has payment state columns', !array_diff(['amount', 'status', 'idempotency_key', 'paid_at', 'product_key'], $orderCols));
+
+// 2. 已有数据升级/回滚不丢行
+$pdo->exec("INSERT INTO `user` (`id`,`username`,`password`,`bdmail`,`capacity`,`rate`,`rated`,`capacityed`,`vip`,`qddate`) VALUES ('MIGUSER','mig','x','m@example.com',1,1,0,0,'1970-01-01','1970-01-01')");
+[$code, $out, $err] = runMigrate(['down', '002_p2_architecture', '--database=' . $testDb]);
+check('existing db down 002 exit 0', $code === 0, $out . $err);
+$colsAfterDown = $pdo->query("SHOW COLUMNS FROM `user`")->fetchAll(PDO::FETCH_COLUMN);
+check('down 002 removes added columns', !in_array('status', $colsAfterDown, true) && !in_array('role', $colsAfterDown, true));
+check('down 002 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+[$code, $out, $err] = runMigrate(['up', '002_p2_architecture', '--database=' . $testDb]);
+check('existing db re-up 002 exit 0', $code === 0, $out . $err);
+check('re-up keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+
+// 3. 全量回滚 → 重建
+[$code, $out, $err] = runMigrate(['down', 'all', '--database=' . $testDb]);
+check('down all exit 0', $code === 0, $out . $err);
+$tablesAfterDown = tableNames($pdo, $testDb);
+$baseLeft = array_intersect(['user', 'users', 'files', 'dic', 'report', 'cdk', 'orders', 'shares', 'audit_log'], $tablesAfterDown);
+check('down all removes schema tables', empty($baseLeft), 'left=' . implode(',', $baseLeft));
+[$code, $out, $err] = runMigrate(['up', '--database=' . $testDb]);
+check('re-up from empty exit 0', $code === 0, $out . $err);
+$tablesFinal = tableNames($pdo, $testDb);
+$missingFinal = array_values(array_diff($expectedTables, $tablesFinal));
+check('re-up restores full schema', empty($missingFinal), 'missing=' . implode(',', $missingFinal));
+[$code, $out, $err] = runMigrate(['status', '--database=' . $testDb]);
+check('status lists 3 applied migrations', $code === 0 && substr_count($out, '[x]') === 3, $out);
+
+// 清理测试库表，保持可重复运行
+dropAllTables($pdo, $testDb);
+
+echo "\nTOTAL=" . ($pass + $fail) . " PASS=$pass FAIL=$fail\n";
+exit($fail === 0 ? 0 : 1);

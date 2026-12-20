@@ -1,0 +1,49 @@
+/* Legacy console page classes rebuilt on the archive brand. */
+
+#lyrow, #lyrow input, #lyrow textarea { font-size: 13px; }
+#lyrow { min-height: 100%; width: 100%; }
+
+.sharedspace-allform,
+.sharedspace-allform2,
+.sharedspace-allform3 {
+  width: 100%; margin: 0 0 var(--space-5); padding: var(--space-5);
+  background: var(--surface-1); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  box-shadow: var(--shadow-1); overflow: hidden;
+}
+.sharedspace-allform { display: grid; gap: var(--space-4); }
+.sharedspace-allform label { font-size: 12px; color: var(--text-2); font-weight: 600; }
+.sharedspace-allform input, .sharedspace-allform textarea {
+  width: 100%; min-height: 38px; padding: 8px 10px; background: var(--surface-1);
+  border: 1px solid var(--border); color: var(--text-1);
+}
+.sharedspace-allform textarea { min-height: 100px; }
+.sharedspace-allform3 { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sharedspace-allform3 input { flex: 1; min-width: 220px; }
+.sharedspace-allform2 { display: grid; gap: var(--space-4); }
+.sharedspace-allform2 img { width: 100%; height: auto; border: 1px solid var(--border); }
+
+.vip-container, .personal-info { max-width: 100%; }
+.avatar-name { display: flex; align-items: center; gap: var(--space-3); }
+.avatar { width: 52px; height: 52px; object-fit: cover; border: 1px solid var(--accent); }
+.name { font-family: var(--font-display); font-size: 20px; }
+.vip-status { display: flex; gap: var(--space-2); align-items: baseline; margin-top: var(--space-3); }
+.vip-date { font-family: var(--font-mono); }
+.vip-badge { display: inline-grid; place-items: center; min-width: 54px; padding: 4px 8px; border: 1px solid var(--accent); color: var(--accent-strong); font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; }
+.vip-content-container h2 { font-size: 20px; margin: var(--space-6) 0 var(--space-4); }
+.benefits-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); }
+.benefit-card { border: 1px solid var(--border); border-top: 2px solid var(--accent); padding: var(--space-4); background: var(--surface-1); }
+.benefit-icon { width: 32px; height: 32px; object-fit: contain; margin-bottom: var(--space-3); }
+.benefit-card h3 { font-size: 16px; margin-bottom: var(--space-2); }
+.benefit-card p { color: var(--text-2); font-size: 13px; margin: 0; }
+#redeem-form { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+#redeem-form input[type="text"] { flex: 1; min-width: 200px; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-1); }
+#redeem-form button { min-height: 38px; padding: 0 16px; background: var(--brand-700); border: 1px solid var(--accent); color: var(--text-inverse); }
+
+.traffic-card, .checkin-card { display: grid; gap: var(--space-4); }
+.checkin-day { display: grid; place-items: center; min-height: 84px; border: 1px solid var(--border); background: var(--surface-2); }
+.checkin-day.done { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+
+@media (max-width: 768px) {
+  .sharedspace-allform3 { display: grid; }
+  .sharedspace-allform3 input { width: 100%; }
+}

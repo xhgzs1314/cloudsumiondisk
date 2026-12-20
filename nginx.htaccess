@@ -1,0 +1,19 @@
+# Nginx 配置示例：站点 root 指向 public/
+# root /path/to/clousuimonisk/public;
+# index index.php;
+#
+# location / {
+#     try_files $uri $uri/ /index.php?$query_string;
+# }
+#
+# location ~ \.php$ {
+#     include fastcgi_params;
+#     fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+#     fastcgi_param SCRIPT_NAME /index.php;
+#     fastcgi_pass unix:/run/php/php8.0-fpm.sock;
+# }
+#
+# location ~* ^/(ast|yhxplus)/ {
+#     expires 30d;
+#     access_log off;
+# }
