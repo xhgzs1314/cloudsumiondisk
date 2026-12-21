@@ -22,8 +22,19 @@ use App\Support\Validator;
  */
 final class UploadService
 {
+    /** 默认 100MB；实际生效值由后台「上传限制」配置决定。 */
     public const MAX_FILE_SIZE = 104857600; // 100MB
     public const DIRECT_PART_SIZE = 5242880; // 5MB
+
+    /** 当前生效的单文件上传上限（字节），后台可配，失败时回退默认 100MB。 */
+    public static function maxUploadBytes(): int
+    {
+        try {
+            return \App\Services\SettingsService::upload()['max_mb'] * 1048576;
+        } catch (\Throwable $e) {
+            return self::MAX_FILE_SIZE;
+        }
+    }
 
     private const DENIED_EXT = [
         'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'htaccess', 'htpasswd',
@@ -116,7 +127,7 @@ final class UploadService
         $startByte = (int)$m[1];
         $endByte = (int)$m[2];
         $totalSize = (int)$m[3];
-        if ($totalSize <= 0 || $totalSize > self::MAX_FILE_SIZE || $startByte < 0 || $endByte < $startByte || $endByte >= $totalSize) {
+        if ($totalSize <= 0 || $totalSize > self::maxUploadBytes() || $startByte < 0 || $endByte < $startByte || $endByte >= $totalSize) {
             return ['success' => false, 'message' => 'file size is too large'];
         }
         if (strlen($body) !== ($endByte - $startByte + 1)) {
@@ -348,7 +359,7 @@ final class UploadService
             return ['success' => false, 'message' => 'file type not allowed'];
         }
         $totalSize = (int)($payload['size'] ?? 0);
-        if ($totalSize <= 0 || $totalSize > self::MAX_FILE_SIZE) {
+        if ($totalSize <= 0 || $totalSize > self::maxUploadBytes()) {
             return ['success' => false, 'message' => 'file size is too large'];
         }
         $settings = \App\Support\Settings::get('website_array', []);

@@ -43,7 +43,7 @@ final class DavController
 
         $method = $request->method();
         $contentLength = (int)$request->header('content-length', '0');
-        if ($method === 'PUT' && $contentLength > WebDavService::MAX_PUT_BYTES) {
+        if ($method === 'PUT' && $contentLength > \App\Services\UploadService::maxUploadBytes()) {
             http_response_code(413);
             header('Content-Type: text/plain; charset=utf-8');
             echo 'Payload Too Large';

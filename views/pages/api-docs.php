@@ -125,7 +125,7 @@
         </div>
         <div>
           <h3 style="font-size:16px">直传上传 <code>POST /upload/init</code> + <code>POST /upload/complete</code></h3>
-          <p class="ui-muted ui-text-sm">数据面绕过 PHP：控制面只做鉴权/配额预占/签名，客户端直传 S3 分片（5 MB/片，≤100 MB，最多 20 片）。浏览器控制台上传页已默认走此路径（并发 3 片、进度聚合、失败自动 abort）；目标为本地存储时返回 <code>mode=proxy</code>，前端自动回退代理分片上传。</p>
+          <p class="ui-muted ui-text-sm">数据面绕过 PHP：控制面只做鉴权/配额预占/签名，客户端直传 S3 分片（5 MB/片，上限 <?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB，默认 100 MB，后台「上传限制」可配）。浏览器控制台上传页已默认走此路径（并发 3 片、进度聚合、失败自动 abort）；目标为本地存储时返回 <code>mode=proxy</code>，前端自动回退代理分片上传。</p>
           <ul class="announcement-list">
             <li><code>init</code> JSON：<code>{name,size,type,pwd,dic}</code>，鉴权头同 <code>/upload/</code>；返回 <code>upload_id</code> 与每片 <code>url</code>（预签名 PUT，1 小时有效）</li>
             <li>客户端并发 PUT 各 <code>url</code>（请求体为该片字节，建议 <code>Content-Type: application/octet-stream</code>），无需携带 token</li>
@@ -141,8 +141,9 @@
           <ul class="announcement-list">
             <li>首次（控制台/分享空间文件）：<code>id=&lt;加密文件ID&gt;&amp;pwd=&lt;提取码&gt;</code>（复用 <code>/files/</code> 的提取码/访客次数/流量计费校验）；返回 <code>ticket</code></li>
             <li>首次（分享链接）：<code>share=&lt;链接token&gt;</code>（目录链接再传 <code>file=&lt;加密文件ID&gt;</code>），校验有效期/撤销/访问密码/下载权限/文件范围；续租时服务端重新校验链接状态</li>
-            <li>续租：<code>ticket=&lt;票据&gt;&amp;offset=&lt;下一字节偏移&gt;</code>；返回 <code>leases[{offset,end,bytes,range,url,expires_at}]</code> 与 <code>wait_ms</code>、<code>eof</code></li>
-            <li>客户端对 <code>url</code> 发起 GET 并携带完全一致的 <code>Range: &lt;range&gt;</code> 头（该头纳入 SigV4 签名，省略或扩大返回 403），下载完成再以 <code>end+1</code> 为 offset 续租</li>
+            <li>续租：<code>ticket=&lt;票据&gt;&amp;offset=&lt;下一字节偏移&gt;</code>；返回 <code>leases[{offset,end,bytes,range,url,expires_at}]</code> 与 <code>wait_ms</code>、<code>eof</code>、滚动新 <code>ticket</code>、<code>hi</code>、<code>granted</code></li>
+            <li>票据约束（v3）：绑定签发主体、<code>kid</code> 密钥环、<code>hi</code> 单调锚点与 <code>granted/max_bytes/max_renew</code> 配额；跨主体或篡改签名返回 401，<code>offset</code> 不等于 <code>hi</code> 或旧票据重放返回 409；票据 10 分钟滑动有效、预签名 URL 60 秒</li>
+            <li>客户端对 <code>url</code> 发起 GET 并携带完全一致的 <code>Range: &lt;range&gt;</code> 头（该头纳入 SigV4 签名，省略或扩大返回 403），下载完成再以响应中的 <code>leases[0].end+1</code> 为 offset、以响应中的 <code>ticket</code> 续租</li>
             <li>返回 <code>wait_ms&gt;0</code> 时按建议等待后再申请（令牌桶节流）；<code>mode=proxy</code> 时改用对应代理下载地址（本地存储文件）</li>
           </ul>
         </div>
@@ -182,7 +183,7 @@
           <ul class="announcement-list">
             <li>认证：HTTP Basic（用户名 = 注册用户名，密码 = 登录密码）</li>
             <li>根目录对应当前用户全部卷宗与文件，仅能访问本人资源</li>
-            <li>PUT 单文件最大 100 MB，复用上传类型/内容校验与配额校验</li>
+            <li>PUT 单文件最大 <?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB（后台可配，与浏览器上传共用上限），复用上传类型/内容校验与配额校验</li>
             <li>DELETE 为软删除（进入回收站）；MKCOL 新建卷宗；MOVE/COPY 支持文件与目录</li>
           </ul>
         </div>

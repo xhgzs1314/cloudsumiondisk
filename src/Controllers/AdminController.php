@@ -55,7 +55,7 @@ final class AdminController extends Controller
     public function pzsetting(Request $request): void
     {
         $s = (string)$request->query('s', 'mail');
-        if (!in_array($s, ['mail', 'redis', 'oss', 'space', 'personal', 'download'], true)) {
+        if (!in_array($s, ['mail', 'redis', 'oss', 'space', 'personal', 'download', 'upload'], true)) {
             $s = 'mail';
         }
         $data = [
@@ -65,6 +65,7 @@ final class AdminController extends Controller
             'space' => SettingsService::space(),
             'personal' => SettingsService::personal(),
             'download' => SettingsService::download(),
+            'upload' => SettingsService::upload(),
         ];
         $this->view('admin/pzsetting', [
             'pageTitle' => '配置文件 · 云岚档案局',
@@ -484,6 +485,10 @@ final class AdminController extends Controller
             case 'download':
                 $result = SettingsService::saveDownload($request->allPost());
                 $redirect = '/admin/pzsetting.php?s=download';
+                break;
+            case 'upload':
+                $result = SettingsService::saveUpload($request->allPost());
+                $redirect = '/admin/pzsetting.php?s=upload';
                 break;
             default:
                 $result = ['ok' => false, 'message' => '未知配置段'];

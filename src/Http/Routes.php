@@ -182,7 +182,7 @@ final class Routes
         foreach ($adminWrites as $file => $method) {
             $r[] = ['methods' => ['POST'], 'path' => '/admin/' . $file, 'handler' => [AdminController::class, $method], 'middleware' => ['admin', 'csrf']];
         }
-        foreach (['smtp' => 'smtp', 'redis' => 'redis', 'oss' => 'oss', 'space' => 'space', 'personal' => 'personal', 'download' => 'download'] as $file => $section) {
+        foreach (['smtp' => 'smtp', 'redis' => 'redis', 'oss' => 'oss', 'space' => 'space', 'personal' => 'personal', 'download' => 'download', 'upload' => 'upload'] as $file => $section) {
             $r[] = [
                 'methods' => ['POST'],
                 'path' => '/admin/plugin/call/' . $file . '.php',

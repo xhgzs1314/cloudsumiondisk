@@ -27,8 +27,14 @@ use App\Support\Validator;
  */
 final class WebDavService
 {
+    /** 默认 100MB；实际生效值复用后台「上传限制」配置（与浏览器/代理上传一致）。 */
     public const MAX_PUT_BYTES = 104857600; // 100MB
     public const MAX_COPY_BYTES = 104857600;
+
+    private static function maxBytes(): int
+    {
+        return \App\Services\UploadService::maxUploadBytes();
+    }
 
     /**
      * @return array{ok:bool,status:int,uid:string,message:string}
@@ -278,8 +284,9 @@ final class WebDavService
             return self::response(405, self::davHeaders(), 'Method Not Allowed');
         }
         $contentLength = isset($headers['content-length']) ? (int)$headers['content-length'] : 0;
-        if ($contentLength > self::MAX_PUT_BYTES || strlen($body) > self::MAX_PUT_BYTES) {
-            return self::response(413, ['Content-Type' => 'text/plain; charset=utf-8'], '文件超过 100 MB 限制');
+        $limit = self::maxBytes();
+        if ($contentLength > $limit || strlen($body) > $limit) {
+            return self::response(413, ['Content-Type' => 'text/plain; charset=utf-8'], '文件超过 ' . intdiv($limit, 1048576) . ' MB 限制');
         }
         if ($contentLength > 0 && strlen($body) !== $contentLength) {
             return self::response(400, ['Content-Type' => 'text/plain; charset=utf-8'], 'Content-Length 与请求体不一致');
@@ -605,8 +612,8 @@ final class WebDavService
                 continue;
             }
             $totalBytes += $size;
-            if ($totalBytes > self::MAX_COPY_BYTES) {
-                return ['ok' => false, 'status' => 507, 'message' => '复制总大小超过 100 MB 限制', 'files' => 0];
+            if ($totalBytes > self::maxBytes()) {
+                return ['ok' => false, 'status' => 507, 'message' => '复制总大小超过 ' . intdiv(self::maxBytes(), 1048576) . ' MB 限制', 'files' => 0];
             }
             $data = StorageManager::readBytes((string)$item['row']['asets'], 0, $size);
             if (!is_string($data)) {

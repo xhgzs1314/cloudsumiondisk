@@ -1,6 +1,6 @@
 <?php
 /** @var string $s @var array<string,mixed> $section */
-$tabs = ['mail' => '邮箱', 'redis' => 'Redis', 'oss' => '对象存储', 'space' => '存储限制', 'personal' => '站点', 'download' => '下载速度'];
+$tabs = ['mail' => '邮箱', 'redis' => 'Redis', 'oss' => '对象存储', 'space' => '存储限制', 'personal' => '站点', 'upload' => '上传限制', 'download' => '下载速度'];
 ?>
 <div class="section-head"><span class="section-head__num">02 — 配置文件</span><h2>配置文件</h2><span class="section-head__note">SETTINGS</span></div>
 <div class="dossier dossier--accent">
@@ -54,6 +54,12 @@ $tabs = ['mail' => '邮箱', 'redis' => 'Redis', 'oss' => '对象存储', 'space
       <div class="ui-field"><label class="ui-field__label" for="quascode">准站码</label><input class="ui-field__control" type="text" id="quascode" name="admin" value="<?= e($section['quascode']) ?>"><small class="help-block">不要泄露给其他人</small></div>
       <div class="ui-field"><label class="ui-field__label" for="visitor_limit">下载大小限制（访客 MB）</label><input class="ui-field__control" type="number" id="visitor_limit" name="visitor" value="<?= (int)$section['notlogined'] ?>"></div>
       <div class="ui-field"><label class="ui-field__label" for="visitor_upload">上传大小限制（访客 MB）</label><input class="ui-field__control" type="number" id="visitor_upload" name="visitor2" value="<?= (int)$section['notlogined2'] ?>"></div>
+      <div class="ui-row" style="grid-column:1/-1"><button type="submit" class="ui-btn">保存</button></div>
+    </form>
+<?php elseif ($s === 'upload'): ?>
+    <form action="plugin/call/upload.php" method="post" class="ui-form ui-form-grid">
+      <?= csrf_field() ?>
+      <div class="ui-field"><label class="ui-field__label" for="max_upload_mb">单文件上传大小上限</label><input class="ui-field__control" type="number" id="max_upload_mb" name="max_mb" min="1" max="10240" step="1" value="<?= (int)$section['max_mb'] ?>"><small class="help-block">单位 MB，范围 1 ~ 10240，默认 100。同时约束浏览器分片直传、代理分片上传与 WebDAV PUT/COPY；访客上传仍受站点配置中的访客上限限制。</small></div>
       <div class="ui-row" style="grid-column:1/-1"><button type="submit" class="ui-btn">保存</button></div>
     </form>
 <?php else: ?>

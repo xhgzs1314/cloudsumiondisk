@@ -153,6 +153,38 @@ final class SettingsService
         return ['ok' => $ok, 'message' => $ok ? '修改成功' : '修改失败，请检查文件权限'];
     }
 
+    /** 单文件上传上限（MB）：后台可配，默认 100，硬边界 1~10240。 */
+    public const MAX_UPLOAD_MB_DEFAULT = 100;
+    public const MAX_UPLOAD_MB_MIN = 1;
+    public const MAX_UPLOAD_MB_MAX = 10240;
+
+    /** @return array{max_mb:int} */
+    public static function upload(): array
+    {
+        $raw = Settings::value('upload_limit', 'max_mb', self::MAX_UPLOAD_MB_DEFAULT);
+        $mb = is_numeric($raw) ? (int)$raw : self::MAX_UPLOAD_MB_DEFAULT;
+        return ['max_mb' => self::clampUploadMb($mb)];
+    }
+
+    /** @return array{ok:bool,message:string} */
+    public static function saveUpload(array $post): array
+    {
+        $mb = self::int($post, 'max_mb', self::MAX_UPLOAD_MB_DEFAULT);
+        if ($mb < self::MAX_UPLOAD_MB_MIN || $mb > self::MAX_UPLOAD_MB_MAX) {
+            return ['ok' => false, 'message' => '单文件上限须在 1 ~ 10240 MB 之间'];
+        }
+        $ok = Settings::update('upload_limit', ['max_mb' => $mb]);
+        if ($ok) {
+            AuditService::record('config_upload_save', 'config', 'upload', null, 'max_mb=' . $mb);
+        }
+        return ['ok' => $ok, 'message' => $ok ? '修改成功' : '修改失败，请检查文件权限'];
+    }
+
+    public static function clampUploadMb(int $mb): int
+    {
+        return max(self::MAX_UPLOAD_MB_MIN, min(self::MAX_UPLOAD_MB_MAX, $mb));
+    }
+
     public static function download(): array
     {
         $cfg = Settings::get('speed_download_arr', []);

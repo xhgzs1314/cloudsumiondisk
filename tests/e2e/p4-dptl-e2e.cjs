@@ -305,6 +305,44 @@ function clickModalConfirm(page) {
       'lease=' + linkLease.length + ' data=' + linkData.length + ' proxy=' + linkProxy.length);
 
     const anonCtx = await browser.newContext({ acceptDownloads: true });
+
+    // ---------- 第七轮：票据约束负向验证（主体绑定/单调区间/原子进度/短 TTL） ----------
+    const freshLeaseResp = await ctx.request.get(BASE + '/files/lease.php?id=' + encodeURIComponent(bigEncId) + '&offset=0');
+    const freshLease = await freshLeaseResp.json().catch(() => ({}));
+    check('第七轮：首租返回受限票据且预签名 URL ≤60 秒',
+      freshLeaseResp.status() === 200 && !!freshLease.ticket && Array.isArray(freshLease.leases) && freshLease.leases.length === 1
+        && Number(freshLease.leases[0].expires_at) - Math.floor(Date.now() / 1000) <= 61,
+      'status=' + freshLeaseResp.status() + ' body=' + JSON.stringify(freshLease).slice(0, 160));
+    const boundTicket = String(freshLease.ticket || '');
+    const boundOffset = Number(freshLease.leases && freshLease.leases[0] ? freshLease.leases[0].end + 1 : 1);
+    const anonReplay = await anonCtx.request.get(BASE + '/files/lease.php?ticket=' + encodeURIComponent(boundTicket) + '&offset=0');
+    const anonReplayJson = await anonReplay.json().catch(() => ({}));
+    check('第七轮：票据跨主体转发被 401 拒绝（无痕窗口复用登录票据）',
+      anonReplay.status() === 401 && anonReplayJson.success === false,
+      'status=' + anonReplay.status() + ' body=' + JSON.stringify(anonReplayJson).slice(0, 120));
+    const jump = await ctx.request.get(BASE + '/files/lease.php?ticket=' + encodeURIComponent(boundTicket) + '&offset=12345');
+    const jumpJson = await jump.json().catch(() => ({}));
+    check('第七轮：跳跃 offset 被 409 拒绝（区间必须衔接 hi）',
+      jump.status() === 409 && jumpJson.success === false,
+      'status=' + jump.status() + ' expected=' + jumpJson.expected);
+    const staleReplay = await ctx.request.get(BASE + '/files/lease.php?ticket=' + encodeURIComponent(boundTicket) + '&offset=0');
+    const staleReplayJson = await staleReplay.json().catch(() => ({}));
+    check('第七轮：旧票据重放旧区间被 409 拒绝',
+      staleReplay.status() === 409 && staleReplayJson.success === false, 'status=' + staleReplay.status());
+    const cont = await ctx.request.get(BASE + '/files/lease.php?ticket=' + encodeURIComponent(boundTicket) + '&offset=' + boundOffset);
+    const contJson = await cont.json().catch(() => ({}));
+    check('第七轮：衔接区间成功且回传滚动新票据',
+      cont.status() === 200 && !!contJson.ticket && contJson.ticket !== boundTicket && Number(contJson.offset) === boundOffset,
+      'status=' + cont.status() + ' rotated=' + (contJson.ticket !== boundTicket));
+    const staleAdvance = await ctx.request.get(BASE + '/files/lease.php?ticket=' + encodeURIComponent(boundTicket) + '&offset=' + boundOffset);
+    const staleAdvanceJson = await staleAdvance.json().catch(() => ({}));
+    check('第七轮：旧票据复用同一 hi 被 Redis 原子进度 409 拒绝',
+      staleAdvance.status() === 409 && staleAdvanceJson.success === false, 'status=' + staleAdvance.status());
+    const tampered = boundTicket.slice(0, -1) + (boundTicket.slice(-1) === 'a' ? 'b' : 'a');
+    const forged = await ctx.request.get(BASE + '/files/lease.php?ticket=' + encodeURIComponent(tampered) + '&offset=' + boundOffset);
+    const forgedJson = await forged.json().catch(() => ({}));
+    check('第七轮：篡改签名的票据被 401 拒绝', forged.status() === 401 && forgedJson.success === false, 'status=' + forged.status());
+
     const viewLeaseResp = await anonCtx.request.get(BASE + '/files/lease.php?share=' + viewLink.token + '&offset=0');
     const viewLeaseJson = await viewLeaseResp.json().catch(() => ({}));
     check('只读分享链接申请下载租约被 403 拒绝', viewLeaseResp.status() === 403 && viewLeaseJson.success === false,

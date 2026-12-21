@@ -97,7 +97,7 @@ docs/                       OPTIMIZATION-ROADMAP.md、qa/（UI 审计、安全�
 
 ### 5.1 上传
 
-- **直传（S3）**：`POST /upload/init`（5 MB/片，≤100 MB，最多 20 片）返回 `upload_id` 与分片预签名 PUT URL（1 小时有效）；客户端并发 PUT；`POST /upload/complete` 以 S3 `ListParts` 为权威校验片号/大小，合并后读取真实对象前 64 字节做内容安全校验，再事务落库/释放配额预占/入队缩略图。`{upload_id, abort:true}` 可中止并释放配额；超时由 `CleanupUploadsJob` 清理并 abort multipart。
+- **直传（S3）**：`POST /upload/init`（5 MB/片，上限后台「上传限制」可配、默认 100 MB）返回 `upload_id` 与分片预签名 PUT URL（1 小时有效）；客户端并发 PUT；`POST /upload/complete` 以 S3 `ListParts` 为权威校验片号/大小，合并后读取真实对象前 64 字节做内容安全校验，再事务落库/释放配额预占/入队缩略图。`{upload_id, abort:true}` 可中止并释放配额；超时由 `CleanupUploadsJob` 清理并 abort multipart。
 - **代理兼容**：`POST /upload/` 仍保留；会话由 `UploadSessionStore` Redis Lua 原子状态机维护，支持并发/乱序/幂等登记与区间重叠拒绝，失败不误杀其它分片。
 - **浏览器**：`public/ast/ui/transfer.js` 的 `CSDTransfer.upload()` 优先走直传（并发 3 片、进度聚合、失败自动 abort）；当目标为本地存储、init 返回 `mode=proxy` 时自动回退 `/upload/` 代理分片。控制台上传页 `/console/upload.php` 已接入。
 
@@ -108,6 +108,7 @@ docs/                       OPTIMIZATION-ROADMAP.md、qa/（UI 审计、安全�
 - 首次请求（控制台/分享空间）：`id=<加密文件ID>&pwd=<提取码>`；复用 `FileService::prepareDownload` 的提取码/访客次数/流量计费校验，签发 HMAC 票据。
 - 首次请求（分享链接）：`share=<链接token>[&file=<加密文件ID>]`；校验链接有效期/撤销/访问密码/下载权限/文件范围，复用 `prepareLinkDownload`；续租时重新校验链接状态，撤销或过期立即失效。
 - 续租：`ticket=<票据>&offset=<字节偏移>`；VIP 不限速按整段 ≤8 MB 签发；限速用户按 Redis Lua 令牌桶（`burst=max(64KB,min(8MB,2×rate))`、`minGrant=min(desired,max(16KB,ceil(rate)))`）原子充能消费，令牌不足返回 `wait_ms`，客户端等待后再请求，PHP 不 sleep。
+- 票据约束（v3）：票据与签发主体绑定（匿名票仅匿名可用），跨主体/篡改签名返回 401；`offset` 必须衔接上次授权末尾（否则 409），Redis Lua 原子推进 `hi` 防止旧票重放；`granted/max_bytes` 累计配额、`max_renew` 续租上限；票据 10 分钟滑动有效期、预签名 URL 60 秒；每次授权写 `lease_grant` 审计，发放限流 300/min，IP/UA 变化只记 `lease_anomaly` 不硬拒。`kid` 随票签发，配合 `app_keys` 旧密钥环可灰度轮换。
 - 数据面 URL 为 **Range 绑定预签名**：`Range` 头纳入 SigV4 签名，缺少/扩大/缩小 Range 均返回 403；客户端必须严格按 `leases[0].range` 发起请求。
 - 非 S3 文件返回 `mode=proxy` 与代理地址（`/files/?...` 或 `/shared/<token>/download`），浏览器自动回退原代理下载。
 - 浏览器：控制台下载按钮（`console-file.js`）、分享空间下载（`godi.js`）、分享链接下载按钮（`transfer.js` 自动接管 `[data-lease-download]`）均已切换为租约优先；匿名访客仍受“5 MB 单文件 + 25 KB/s 限速档”限制，普通非 VIP 登录用户按下载档位限速。
@@ -154,7 +155,7 @@ docs/                       OPTIMIZATION-ROADMAP.md、qa/（UI 审计、安全�
 
 > 仓库内 `private/config.php` 与 `private/settings.php` 含有历史默认占位密钥（用于兼容既有加密数据与本地测试）。**生产部署必须通过环境变量覆盖 `CLOUD_APP_KEY`、`CLOUD_API_TOKEN`、`CLOUD_PAY_KEY`、`CLOUD_REDIS_PASSWORD`，并在评估历史加密数据后执行密钥轮换**。`private/s3.local.php`、`private/certs/`、`storage/s3-bench/`、`storage/test-*`、`private/logs/` 已列入 `.gitignore`。
 
-`private/settings.php` 主要配置段：`redis_pz`、`setting_mail_array`（SMTP）、`mail_imaps`、`rainyun_oss`（S3 兼容对象存储）、`setting_regist`（新用户默认容量/流量）、`website_array`（后台路径、`quascode`、访客限制 `notlogined/notlogined2`）、`payment`（易支付，加密存储）、`speed_download_arr`、`monitor`（监控阈值与 webhook）。修改走 `SettingsService`/`Settings::update` 原子 `var_export` 写入，后台配置表单不拼接 PHP 源码。
+`private/settings.php` 主要配置段：`redis_pz`、`setting_mail_array`（SMTP）、`mail_imaps`、`rainyun_oss`（S3 兼容对象存储）、`setting_regist`（新用户默认容量/流量）、`website_array`（后台路径、`quascode`、访客限制 `notlogined/notlogined2`）、`payment`（易支付，加密存储）、`speed_download_arr`、`monitor`（监控阈值与 webhook）、`upload_limit`（单文件上传上限 `max_mb`，默认 100、范围 1~10240MB，后台「上传限制」页可改，浏览器/代理/WebDAV 共用）。修改走 `SettingsService`/`Settings::update` 原子 `var_export` 写入，后台配置表单不拼接 PHP 源码。
 
 ### 7.2 对象存储（S3 兼容）
 
@@ -302,12 +303,12 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 ## 13. 已知边界与未完成项
 
 - **资源构建/CI 预算/Lighthouse（原 Q-01~Q-03）**：按项目方决定取消，不在本轮范围；当前保留 `jquery 3.3.1`、FontAwesome 等必要静态资源，旧无用资源已清理，但未做打包 hash 与预算门禁。
-- **外部通道联调**：真实 SMTP 投递、真实易支付回调/查单、生产 CA/对象存储跨区配置仍需在部署窗口验证；本地测试覆盖了签名/重放/金额篡改/降级与 S3 直传/租约（Mock + 开发机真实 S3 小规模实测）。
+- **外部通道联调**：真实 SMTP 投递、真实易支付回调/查单、生产 CA/对象存储跨区配置仍需在部署窗口验证；本地测试覆盖了签名/重放/金额篡改/降级与 S3 直传/租约（Mock + 开发机真实 S3 小规模实测）。第七轮票据约束已在真实 S3 补跑：浏览器 43/43、8 并发 VIP、2 票并发限速档聚合速率仍为单档 512 KB/s、Range 防越界与测试桶 0 残留；100MB 上限实测 20 片直传 + 13 段滚动租约下载均 md5 一致，101MB 在 init 阶段被拒。
 - **WebDAV**：为基础兼容子集（LOCK 不持久排他、PROPFIND Depth:infinity 按 1 处理、PROPPATCH 空成功），未做 Windows/macOS 客户端互测。
 - **后台常驻服务**：`bin/worker.php`、`bin/schedule-jobs.php`、`bin/monitor.php --alert` 需由部署方配置守护/cron，否则队列任务、过期清理与告警不会自动运行。
 - **密钥轮换**：已支持 `app_keys` 旧密钥环与集中配置，但历史加密数据（加密 ID/旧分享配置/旧票据）重加密需单独评估执行。
 - **安全复测**：本轮为自动化探针 + 静态门禁复测并归档（`docs/qa/security-retest.json`），不等同于人工渗透测试；动态渗透与支付/对象存储生产联调仍建议上线前安排。
-- **上传上限**：单文件 100 MB、5 MB/分片（最多 20 片）；匿名访客单文件 5 MB 且下载限速档 25 KB/s；更大文件需调整上限/分片策略并重新评估对象存储限制。
+- **上传上限**：单文件默认 100 MB（后台「上传限制」可配 1~10240 MB）、5 MB/分片；匿名访客单文件 5 MB 且下载限速档 25 KB/s；超过 10 GB 需调整分片策略并重新评估对象存储限制。
 - **监控存储**：分钟桶保留 7 天，存 Redis；持久化长期监控请对接 `?format=json` 或 webhook。
 
 ---

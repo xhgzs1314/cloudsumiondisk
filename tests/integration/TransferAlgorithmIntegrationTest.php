@@ -214,6 +214,91 @@ final class TransferAlgorithmIntegrationTest extends TestCase
         $this->assertSame(401, $expired['status']);
     }
 
+    public function testTicketV3CarriesConstraintsAndKeyId(): void
+    {
+        $payload = [
+            'jti' => 'constraint-' . bin2hex(random_bytes(3)), 'file_id' => 'F9', 'uid' => 'U9',
+            'name' => 'a.txt', 'size' => 1024, 'speed' => 256000, 'flag' => -1,
+            'lo' => 0, 'hi' => 0, 'granted' => 0, 'max_bytes' => 1024,
+            'renew' => 0, 'max_renew' => 600,
+            'bind' => ['ip' => 'aaaaaaaa', 'ua' => 'bbbbbbbb'],
+            'exp' => time() + 300,
+        ];
+        $ticket = DownloadLeaseService::issueTicket($payload);
+        $decoded = DownloadLeaseService::verifyTicket($ticket);
+        $this->assertIsArray($decoded);
+        $this->assertSame(3, (int)$decoded['v']);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{8}$/', (string)$decoded['kid']);
+        $this->assertSame(0, (int)$decoded['hi']);
+        $this->assertSame(1024, (int)$decoded['max_bytes']);
+        $this->assertSame('aaaaaaaa', (string)$decoded['bind']['ip']);
+    }
+
+    public function testTicketSubjectBindingRejectsAnotherCaller(): void
+    {
+        $base = [
+            'v' => 3, 'kid' => 'ignored', 'jti' => 'subject-' . bin2hex(random_bytes(3)),
+            'file_id' => 'NO_SUCH_FILE', 'uid' => 'U1', 'name' => 'x.txt', 'size' => 10,
+            'speed' => 1024, 'flag' => -1, 'hi' => 0, 'granted' => 0, 'max_bytes' => 10,
+            'renew' => 0, 'max_renew' => 600, 'exp' => time() + 60,
+        ];
+        $ticket = DownloadLeaseService::issueTicket($base);
+        $other = DownloadLeaseService::handle(['ticket' => $ticket, 'offset' => 0], 'U2');
+        $this->assertSame(401, $other['status']);
+        $this->assertStringContainsString('主体不匹配', (string)$other['json']['message']);
+        // 主体匹配后才进入资源查找（NO_SUCH_FILE → 404），证明绑定检查的位置正确。
+        $owner = DownloadLeaseService::handle(['ticket' => $ticket, 'offset' => 0], 'U1');
+        $this->assertSame(404, $owner['status']);
+    }
+
+    public function testBucketKeyIsBoundToSubjectAndFileNotTicket(): void
+    {
+        $a = ['jti' => 'jti-a', 'file_id' => 'F1'];
+        $b = ['jti' => 'jti-b', 'file_id' => 'F1'];
+        $this->assertSame(
+            DownloadLeaseService::bucketKey($a, 'U1'),
+            DownloadLeaseService::bucketKey($b, 'U1')
+        );
+        $this->assertNotSame(
+            DownloadLeaseService::bucketKey($a, 'U1'),
+            DownloadLeaseService::bucketKey($a, 'U2')
+        );
+        $this->assertNotSame(
+            DownloadLeaseService::bucketKey($a, 'U1'),
+            DownloadLeaseService::bucketKey(['jti' => 'jti-a', 'file_id' => 'F2'], 'U1')
+        );
+        $this->assertStringContainsString('ip:', DownloadLeaseService::bucketKey($a, null));
+    }
+
+    public function testLeaseGrantLuaAdvancesProgressAndRejectsStaleOffset(): void
+    {
+        $jti = 'grant-' . bin2hex(random_bytes(4));
+        $progressKey = $this->trackKey(DownloadLeaseService::progressKey($jti));
+        $bucketKey = $this->trackKey('csd:dl:rate:unit-' . bin2hex(random_bytes(4)));
+        DownloadLeaseService::initProgress($jti, 60);
+        $now = (int)(microtime(true) * 1000);
+        $first = DownloadLeaseService::consumeLeaseGrant(
+            $progressKey, $bucketKey, 1024, 4096, 4096, 1024, 0, false, $now, 60
+        );
+        $this->assertFalse($first['conflict']);
+        $this->assertGreaterThan(0, $first['grant']);
+        $this->assertSame((string)(0 + $first['grant']), (string)RedisClient::connection()->get($progressKey));
+        // 票据 hi 仍是 0 的旧票据复用：Lua 原子进度已推进 → conflict。
+        $stale = DownloadLeaseService::consumeLeaseGrant(
+            $progressKey, $bucketKey, 1024, 4096, 4096, 1024, 0, false, $now, 60
+        );
+        $this->assertTrue($stale['conflict']);
+        $this->assertSame(0, $stale['grant']);
+        // 不限速分支也推进进度，且空桶键不影响原子性。
+        $next = (int)$first['grant'];
+        $vip = DownloadLeaseService::consumeLeaseGrant(
+            $progressKey, '', 1024, 4096, 4096, 1, $next, true, $now, 60
+        );
+        $this->assertFalse($vip['conflict']);
+        $this->assertSame(4096, $vip['grant']);
+        $this->assertSame((string)($next + 4096), (string)RedisClient::connection()->get($progressKey));
+    }
+
     public function testCleanupUploadsJobRemovesExpiredStaleSession(): void
     {
         $redis = RedisClient::connection();
