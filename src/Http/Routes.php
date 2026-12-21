@@ -7,14 +7,19 @@ use App\Controllers\AdminController;
 use App\Controllers\ApiController;
 use App\Controllers\AuthController;
 use App\Controllers\ConsoleController;
+use App\Controllers\ConsoleToolController;
+use App\Controllers\DavController;
+use App\Controllers\DocsController;
 use App\Controllers\DownloadController;
 use App\Controllers\ErrorController;
 use App\Controllers\FilesController;
 use App\Controllers\HomeController;
 use App\Controllers\InstallController;
+use App\Controllers\LeaseController;
 use App\Controllers\MailController;
 use App\Controllers\MainController;
 use App\Controllers\PaymentController;
+use App\Controllers\PreviewController;
 use App\Controllers\ShareController;
 use App\Controllers\TestHarnessController;
 use App\Controllers\TokenController;
@@ -35,9 +40,16 @@ final class Routes
         $r[] = ['methods' => ['GET', 'POST'], 'path' => '/', 'handler' => [HomeController::class, 'index']];
         $r[] = ['methods' => ['GET', 'POST'], 'path' => '/index.php', 'handler' => [HomeController::class, 'index']];
         $r[] = ['methods' => ['GET'], 'path' => '/main/index.php', 'handler' => [MainController::class, 'index']];
+        $r[] = ['methods' => ['GET'], 'path' => '/api-docs.php', 'handler' => [DocsController::class, 'api']];
+        $r[] = ['methods' => ['GET'], 'path' => '/apidoc.php', 'handler' => [DocsController::class, 'api']];
+
+        // ---------- WebDAV（P3 F-11） ----------
+        $r[] = ['methods' => ['OPTIONS', 'GET', 'HEAD', 'PUT', 'DELETE', 'PROPFIND', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK'], 'path' => '#^/dav(?:/.*)?$#', 'handler' => [DavController::class, 'handle']];
 
         // ---------- 认证 ----------
         $r[] = ['methods' => ['GET'], 'path' => '/console/login.php', 'handler' => [AuthController::class, 'consoleLogin']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/emailcode.php', 'handler' => [AuthController::class, 'sendEmailCode'], 'middleware' => ['same-origin']];
+        $r[] = ['methods' => ['POST'], 'path' => '/resetpassword.php', 'handler' => [AuthController::class, 'resetPassword']];
         $r[] = ['methods' => ['POST'], 'path' => '/calllog.php', 'handler' => [AuthController::class, 'calllog']];
         $r[] = ['methods' => ['POST'], 'path' => '/callreg.php', 'handler' => [AuthController::class, 'callreg']];
         $r[] = ['methods' => ['GET', 'POST'], 'path' => '/logout.php', 'handler' => [AuthController::class, 'logout']];
@@ -52,9 +64,26 @@ final class Routes
         // ---------- 下载 / 分享 ----------
         $r[] = ['methods' => ['GET'], 'path' => '/files/', 'handler' => [DownloadController::class, 'index']];
         $r[] = ['methods' => ['GET'], 'path' => '/files/index.php', 'handler' => [DownloadController::class, 'index']];
+        $r[] = ['methods' => ['GET'], 'path' => '/files/preview.php', 'handler' => [PreviewController::class, 'show']];
+        $r[] = ['methods' => ['GET'], 'path' => '/files/lease.php', 'handler' => [LeaseController::class, 'lease']];
+        $r[] = ['methods' => ['GET'], 'path' => '/files/export.php', 'handler' => [ConsoleToolController::class, 'exportDownload'], 'middleware' => ['console']];
         $r[] = ['methods' => ['POST'], 'path' => '/files/updatepz.php', 'handler' => [FilesController::class, 'updatePz'], 'middleware' => ['same-origin']];
         $r[] = ['methods' => ['POST'], 'path' => '/files/getauth/index.php', 'handler' => [FilesController::class, 'zipAuth'], 'middleware' => ['admin']];
+        $r[] = ['methods' => ['GET'], 'path' => '#^/shared/([A-Za-z0-9_-]+)/download$#', 'handler' => [ShareController::class, 'linkDownload']];
+        $r[] = ['methods' => ['GET', 'POST'], 'path' => '#^/shared/([A-Za-z0-9_-]+)$#', 'handler' => [ShareController::class, 'linkShow']];
         $r[] = ['methods' => ['GET', 'POST'], 'path' => '#^/share/([^/]+)$#', 'handler' => [ShareController::class, 'show']];
+
+        // ---------- 控制台 P3 工具页与动作 ----------
+        $r[] = ['methods' => ['GET'], 'path' => '/console/search.php', 'handler' => [ConsoleToolController::class, 'search'], 'middleware' => ['console']];
+        $r[] = ['methods' => ['GET'], 'path' => '/console/trash.php', 'handler' => [ConsoleToolController::class, 'trash'], 'middleware' => ['console']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/trash.php', 'handler' => [ConsoleToolController::class, 'trashAction'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['GET'], 'path' => '/console/orders.php', 'handler' => [ConsoleToolController::class, 'orders'], 'middleware' => ['console']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/orderstatus.php', 'handler' => [ConsoleToolController::class, 'orderStatus'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/changepassword.php', 'handler' => [ConsoleToolController::class, 'changePassword'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['GET'], 'path' => '/console/batch.php', 'handler' => [ConsoleToolController::class, 'batchStatus'], 'middleware' => ['console']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/batch.php', 'handler' => [ConsoleToolController::class, 'batchAction'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/sharelinks.php', 'handler' => [ConsoleToolController::class, 'shareLinkCreate'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/sharelink/revoke.php', 'handler' => [ConsoleToolController::class, 'shareLinkRevoke'], 'middleware' => ['console', 'csrf']];
 
         // ---------- 控制台 ----------
         $console = [
@@ -71,6 +100,7 @@ final class Routes
         $apiMethods = [
             'listfiles' => 'listfiles', 'getinfo' => 'getinfo', 'delete' => 'delete', 'deletedic' => 'deletedic',
             'update' => 'update', 'updatefolder' => 'updatefolder', 'updatefoldername' => 'updatefoldername',
+            'updatefoldericon' => 'updatefoldericon', 'updatetags' => 'updatetags',
             'extheme' => 'extheme', 'cdk' => 'cdk', 'qdlunder' => 'qdlunder', 'reportnew' => 'reportnew',
             'changepassword' => 'changepassword',
         ];
@@ -83,6 +113,12 @@ final class Routes
         // ---------- 上传 ----------
         foreach (['/upload', '/upload/index.php'] as $path) {
             $r[] = ['methods' => ['POST'], 'path' => $path, 'handler' => [UploadController::class, 'handle'], 'middleware' => ['same-origin']];
+        }
+        foreach (['/upload/init', '/upload/init.php'] as $path) {
+            $r[] = ['methods' => ['POST'], 'path' => $path, 'handler' => [UploadController::class, 'initDirect'], 'middleware' => ['same-origin']];
+        }
+        foreach (['/upload/complete', '/upload/complete.php'] as $path) {
+            $r[] = ['methods' => ['POST'], 'path' => $path, 'handler' => [UploadController::class, 'completeDirect'], 'middleware' => ['same-origin']];
         }
         foreach (['/upload/token', '/upload/token/index.php'] as $path) {
             $r[] = ['methods' => ['GET', 'POST'], 'path' => $path, 'handler' => [TokenController::class, 'issue']];

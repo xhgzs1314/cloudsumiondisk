@@ -30,6 +30,8 @@ final class Worker
             FlushAuditFallbackJob::class => FlushAuditFallbackJob::class,
             ReconcileOrdersJob::class => ReconcileOrdersJob::class,
             GenerateThumbnailJob::class => GenerateThumbnailJob::class,
+            BuildZipJob::class => BuildZipJob::class,
+            CleanupTrashJob::class => CleanupTrashJob::class,
         ];
     }
 

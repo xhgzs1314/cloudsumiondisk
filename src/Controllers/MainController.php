@@ -33,6 +33,24 @@ final class MainController extends Controller
             $row['enc_id'] = Crypto::encodeId((string)$row['id']);
         }
         unset($row);
+        $remainingText = '登录查看';
+        try {
+            $viewer = \App\Support\Session::consoleUid();
+            if ($viewer !== null) {
+                $user = (new \App\Repositories\UserRepository())->findById($viewer);
+                if ($user !== null) {
+                    $remainingGb = max(0.0, (float)($user['rate'] ?? 0) - (float)($user['rated'] ?? 0));
+                    $remainingText = $remainingGb >= 1
+                        ? number_format($remainingGb, 2, '.', '') . ' GB'
+                        : number_format($remainingGb * 1024, 0) . ' MB';
+                }
+            }
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                \App\Support\Session::writeClose();
+            }
+        } catch (\Throwable $e) {
+            $remainingText = '—';
+        }
         $this->view('home', [
             'pageTitle' => '档案室 · Cloudsumion Archive',
             'brandName' => '云岚档案局',
@@ -43,6 +61,7 @@ final class MainController extends Controller
                 ['label' => '归档', 'href' => '/console/upload.php'],
                 ['label' => '交付', 'href' => '/console/shares.php'],
                 ['label' => '控制台', 'href' => '/console/pannel.php'],
+                ['label' => 'API 文档', 'href' => '/api-docs.php'],
             ],
             'headerHtml' => '<button class="ui-icon-btn" type="button" id="switch_language_choose_ili8_id" aria-label="切换语言" title="切换语言">中/EN</button>'
                 . '<a class="ui-btn ui-btn--sm ui-btn--ghost" href="/console/pannel.php">控制台</a>'
@@ -52,6 +71,7 @@ final class MainController extends Controller
             'usedMb' => $usedMb,
             'capacityMb' => $capacityMb,
             'usedPct' => $usedPct,
+            'remainingText' => $remainingText,
             'dbError' => '',
             'locale' => 'zh',
             'pageScripts' => ['/ast/language.js'],

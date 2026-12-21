@@ -1,13 +1,14 @@
 <?php
-/** @var string $pathid @var string $session_token_enc @var array<int,array<string,mixed>> $folders @var array<int,array<string,mixed>> $files */
+/** @var string $pathid @var string $session_token_enc @var array<int,array<string,mixed>> $folders @var array<int,array<string,mixed>> $files @var array<int,array<string,mixed>> $allFolders */
 function gbchangetobytes(mixed $gb): float
 {
     return (float)$gb * 1024 * 1024 * 1024;
 }
+$iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦', '❖'];
 ?>
         <div class="section-head"><span class="section-head__num">01 — 卷宗管理</span><h2>文件管理</h2><span class="section-head__note">ARCHIVE / FILES</span></div>
         <div class="ui-row--between" style="margin-bottom:var(--space-6)">
-          <p class="ui-muted">上传、重命名、移动与取阅。拖动条目可移入卷宗。</p>
+          <p class="ui-muted">上传、重命名、移动、打标签、在线预览与取阅。删除先进入回收站，可在 30 天内恢复。</p>
           <div class="ui-row">
             <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="newfolder-backage">新建卷宗</button>
             <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="fileInput">选择文件</button>
@@ -16,11 +17,36 @@ function gbchangetobytes(mixed $gb): float
         </div>
         <input type="file" id="fileInputElement" hidden multiple aria-label="选择要归档的文件">
 
+        <section class="p3-batchbar" data-batch-bar hidden aria-label="批量操作">
+          <span class="ui-badge" data-batch-count>已选 0 项</span>
+          <div class="ui-row">
+            <label class="sr-only" for="batch-move-target">移动到卷宗</label>
+            <select id="batch-move-target" class="ui-field__control p3-select" aria-label="移动到卷宗">
+              <option value="/">根目录 /</option>
+              <?php foreach ($allFolders as $folder): ?>
+                <option value="<?= e($folder['id']) ?>"><?= e($folder['names']) ?>（<?= e($folder['id']) ?>）</option>
+              <?php endforeach; ?>
+            </select>
+            <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-batch-action="move">移动到</button>
+            <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-batch-action="download">打包下载</button>
+            <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" data-batch-action="delete">移入回收站</button>
+            <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" data-batch-clear>取消选择</button>
+          </div>
+        </section>
+
         <section class="ui-modal-overlay" id="pop1_updatename_folder" style="display:none">
           <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="folder-title">
             <span class="micro-label">FOLDER / 卷宗</span>
             <h2 id="folder-title" style="font-size:20px;margin:8px 0 var(--space-5)">设置卷宗名称</h2>
             <div class="ui-field"><label class="ui-field__label" for="foldernamenew">新名称</label><input class="ui-field__control" type="text" id="foldernamenew" placeholder="请输入卷宗名称"></div>
+            <div class="ui-field" style="margin-top:var(--space-3)">
+              <label class="ui-field__label" for="foldericonnew">卷宗图标</label>
+              <select class="ui-field__control" id="foldericonnew">
+                <?php foreach ($iconOptions as $icon): ?>
+                  <option value="<?= e($icon) ?>"><?= $icon === '' ? '默认（DIR）' : e($icon) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
             <div class="ui-modal__actions">
               <button class="ui-btn ui-btn--ghost" type="button" id="pop1_updatename_folder_falsebtn">关闭</button>
               <button class="ui-btn" type="button" id="newfoldernamesubmit">确认</button>
@@ -34,7 +60,8 @@ function gbchangetobytes(mixed $gb): float
             <h2 id="file-title" style="font-size:20px;margin:8px 0 var(--space-5)">档案设置</h2>
             <div class="ui-stack" style="gap:var(--space-4)">
               <div class="ui-field"><label class="ui-field__label" for="filenamenew">新名称</label><input class="ui-field__control" type="text" id="filenamenew" placeholder="请输入档案名称"></div>
-              <div class="ui-field"><label class="ui-field__label" for="filepwdnew">提取码</label><input class="ui-field__control" type="text" id="filepwdnew" placeholder="留空表示不修改"></div>
+              <div class="ui-field"><label class="ui-field__label" for="filepwdnew">提取码</label><input class="ui-field__control" type="text" id="filepwdnew" placeholder="留空表示不设提取码"></div>
+              <div class="ui-field"><label class="ui-field__label" for="filetags">标签</label><input class="ui-field__control" type="text" id="filetags" placeholder="逗号分隔，最多 10 个，如：年度,合同,待归档"></div>
             </div>
             <div class="ui-modal__actions">
               <button class="ui-btn ui-btn--ghost" type="button" id="pop2_updatename_folder_falsebtn">关闭</button>
@@ -55,9 +82,12 @@ function gbchangetobytes(mixed $gb): float
           <?php $inum = 0; ?>
           <?php foreach ($folders as $folder): $inum++; ?>
             <div class="file-item">
-              <span draggable="true" data-name="<?= e($folder['names']) ?>" data-fileid="<?= e($folder['id']) ?>" class="dic-name" style="display:flex;align-items:center;gap:12px">
-                <span class="file-mark" aria-hidden="true">DIR</span><span class="ui-truncate"><?= e(mb_substr($folder['names'], 0, 25, 'UTF-8')) ?></span>
-              </span>
+              <div class="file-entry-main">
+                <input type="checkbox" class="p3-select" data-kind="dir" data-id="<?= e($folder['id']) ?>" data-name="<?= e($folder['names']) ?>" aria-label="选择卷宗 <?= e($folder['names']) ?>">
+                <span draggable="true" data-name="<?= e($folder['names']) ?>" data-fileid="<?= e($folder['id']) ?>" data-icon="<?= e($folder['icon'] ?? '') ?>" class="dic-name p3-file-name" style="display:flex;align-items:center;gap:12px">
+                  <span class="file-mark" aria-hidden="true"><?= e(($folder['icon'] ?? '') !== '' ? $folder['icon'] : 'DIR') ?></span><span class="ui-truncate"><?= e(mb_substr($folder['names'], 0, 25, 'UTF-8')) ?></span>
+                </span>
+              </div>
               <div class="file-toolbar">
                 <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="edit_ico_one_folder" aria-label="重命名卷宗">重命名</button>
                 <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="report_ico_one_folder" aria-label="删除卷宗">删除</button>
@@ -67,12 +97,23 @@ function gbchangetobytes(mixed $gb): float
           <?php endforeach; ?>
           <?php foreach ($files as $file): $inum++; ?>
             <div class="file-item">
-              <div draggable="true" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>" class="file-name-container" style="display:flex;align-items:center;gap:12px;min-width:0">
-                <span class="file-mark file-mark--archive" aria-hidden="true">DOC</span>
-                <span class="file-name ui-truncate"><?= e(mb_substr($file['names'], 0, 25, 'UTF-8')) ?></span>
+              <div class="file-entry-main">
+                <input type="checkbox" class="p3-select" data-kind="file" data-id="<?= e($file['enc_id']) ?>" data-name="<?= e($file['names']) ?>" aria-label="选择文件 <?= e($file['names']) ?>">
+                <div draggable="true" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>" data-tags="<?= e($file['tags'] ?? '') ?>" class="file-name-container p3-file-name" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+                  <span class="file-mark file-mark--archive" aria-hidden="true">DOC</span>
+                  <span class="p3-file-text">
+                    <span class="file-name ui-truncate"><?= e(mb_substr($file['names'], 0, 40, 'UTF-8')) ?></span>
+                    <?php if (!empty($file['tag_list'])): ?>
+                      <span class="p3-tags">
+                        <?php foreach ($file['tag_list'] as $tag): ?><span class="p3-tag"><?= e($tag) ?></span><?php endforeach; ?>
+                      </span>
+                    <?php endif; ?>
+                  </span>
+                </div>
               </div>
               <div class="file-toolbar">
                 <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="download_ico_one_file" aria-label="取阅文件" data-sizes="<?= e((string)gbchangetobytes($file['sizes'])) ?>" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>">取阅</button>
+                <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-preview-file data-preview-url="/files/preview.php?id=<?= e(rawurlencode((string)$file['enc_id'])) ?>" data-ext="<?= e($file['ext']) ?>" data-name="<?= e($file['names']) ?>" aria-label="预览文件">预览</button>
                 <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="edit_ico_one_file" aria-label="设置文件">设置</button>
                 <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="report_ico_one_file" aria-label="删除文件">删除</button>
               </div>
@@ -89,8 +130,9 @@ function gbchangetobytes(mixed $gb): float
           <div class="announcement-board__header">馆内提示 / NOTICE</div>
           <div class="announcement-board__content">
             <ul class="announcement-list">
-              <li>拖动档案名称到另一个卷宗即可移动。<div class="announcement-timestamp">档案管理员</div></li>
-              <li>未登录用户单次归档限制 5 MB，登录后可使用更大空间。<div class="announcement-timestamp">档案管理员</div></li>
+              <li>拖动档案名称到另一个卷宗即可移动；也可以勾选多项后使用上方批量工具条。<div class="announcement-timestamp">档案管理员</div></li>
+              <li>删除的文件与卷宗会先进入回收站并保留 30 天，可在回收站中恢复或彻底删除。<div class="announcement-timestamp">档案管理员</div></li>
+              <li>图片、文本与视频支持在线预览；超限或敏感类型会提示直接取阅。<div class="announcement-timestamp">档案管理员</div></li>
             </ul>
           </div>
         </div>

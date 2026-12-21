@@ -34,4 +34,13 @@ interface StorageInterface
     public function abortMultipart(string $key, string $uploadId): void;
 
     public function presignedUrl(string $key, int $ttl = 3600): string;
+
+    /** 生成仅允许指定字节区间的预签名下载 URL（非 S3 适配器返回空串） */
+    public function presignedRangeUrl(string $key, int $start, int $end, int $ttl = 300): string;
+
+    /** 生成 S3 分片上传预签名 URL（非 S3 适配器返回空串） */
+    public function presignedUploadPartUrl(string $key, string $uploadId, int $partNumber, int $ttl = 3600): string;
+
+    /** 列出未完成分片上传已收到的分片（非 S3 适配器返回空数组） */
+    public function listParts(string $key, string $uploadId): array;
 }

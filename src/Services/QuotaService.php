@@ -192,26 +192,41 @@ final class QuotaService
     }
 
     /**
-     * 每日签到（保持现有业务语义，P3 F-08 会单独修正为奖励方向）。
-     * @return array{success:bool,message:string}
+     * 每日签到（P3 F-08 修正）：奖励方向为增加下载流量总额度 rate（rated 是已用流量，
+     * 若按旧逻辑扣减 rated 实际会降低已用显示却又在文案宣称奖励；现统一为 rate += delta）。
+     * 事务 + 行锁保证同日并发只奖励一次；单位统一：内部 GB，文案 MB 与 GB 同显。
+     * @return array{success:bool,message:string,delta_mb?:int,rate_gb?:float}
      */
     public static function dailyCheckin(string $uid): array
     {
         $repo = new UserRepository();
-        $row = $repo->findById($uid);
-        if ($row === null) {
-            return ['success' => false, 'message' => '用户不存在或未登录。'];
+        try {
+            return \App\Support\Database::transaction(function () use ($uid, $repo) {
+                $pdo = \App\Support\Database::pdo();
+                $row = $repo->findByIdForUpdate($pdo, $uid);
+                if ($row === null) {
+                    return ['success' => false, 'message' => '用户不存在或未登录。'];
+                }
+                if (date('Y-m-d', strtotime((string)$row['qddate'])) === date('Y-m-d')) {
+                    return ['success' => false, 'message' => '今日已签到，请明日再来。'];
+                }
+                // 0.1 - 0.3 GB => 102 - 307 MB（按 1MB=1000KB 显示对齐 1024 换算取整）
+                $deltaGb = random_int(100, 307) / 1024;
+                $oldRate = (float)($row['rate'] ?? 0);
+                $newRate = round($oldRate + $deltaGb, 6);
+                $repo->updateSigninQuota($uid, $newRate, date('Y-m-d'));
+                $deltaMb = (int)round($deltaGb * 1024);
+                AuditService::record('daily_checkin', 'user', $uid, $uid, 'reward_mb=' . $deltaMb . ' rate=' . $oldRate . '->' . $newRate);
+                return [
+                    'success' => true,
+                    'message' => '签到成功！已奖励下载流量 ' . $deltaMb . ' MB（流量总额度 ' . number_format($oldRate, 2, '.', '') . ' → ' . number_format($newRate, 2, '.', '') . ' GB）',
+                    'delta_mb' => $deltaMb,
+                    'rate_gb' => round($newRate, 3),
+                ];
+            });
+        } catch (\Throwable $e) {
+            \App\Support\Logger::error('daily checkin failed: ' . $e->getMessage());
+            return ['success' => false, 'message' => '签到失败，请稍后再试。'];
         }
-        if (date('Y-m-d', strtotime((string)$row['qddate'])) === date('Y-m-d')) {
-            return ['success' => false, 'message' => '今日已签到，请明日再来。'];
-        }
-        $ratedNow = (float)($row['rated'] ?? 0);
-        $delta = 0.1 + (0.3 - 0.1) * mt_rand() / mt_getrandmax();
-        if ($ratedNow - $delta < 0) {
-            $delta = $ratedNow;
-        }
-        $repo->updateSignin($uid, $ratedNow - $delta, date('Y-m-d'));
-        $deltaMb = (string)round($delta * 1024);
-        return ['success' => true, 'message' => '签到成功！已奖励下载流量' . $deltaMb . 'MB'];
     }
 }

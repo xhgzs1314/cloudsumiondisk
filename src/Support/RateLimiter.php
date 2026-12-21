@@ -32,4 +32,17 @@ final class RateLimiter
             // ignore
         }
     }
+
+    /**
+     * 只读检查当前窗口是否已达阈值（不增加计数），用于“成功不计数、失败才计数”的场景。
+     */
+    public static function exceeded(string $scope, string $identity, int $max = 10): bool
+    {
+        try {
+            $count = (int)RedisClient::connection()->get('sec:rl:' . $scope . ':' . md5($identity));
+            return $count >= $max;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
 }

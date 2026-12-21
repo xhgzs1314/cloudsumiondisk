@@ -46,7 +46,7 @@ function csd_mark(string $name): array
       <div class="stat"><div class="stat__value"><?= count($fileRows) ?></div><div class="stat__label">在册文件</div><div class="stat__sub">全部可读</div></div>
       <div class="stat"><div class="stat__value"><?= count($dirRows) ?></div><div class="stat__label">卷宗</div><div class="stat__sub">项目 · 设计 · 影音 · 备份</div></div>
       <div class="stat"><div class="stat__value"><?= e(csd_size($usedMb)) ?></div><div class="stat__label">已归档容量</div><div class="stat__sub">云端镜像</div></div>
-      <div class="stat"><div class="stat__value">786 MB</div><div class="stat__label">剩余流量</div><div class="stat__sub">本月额度</div></div>
+      <div class="stat"><div class="stat__value"><?= e($remainingText ?? '登录查看') ?></div><div class="stat__label">剩余流量</div><div class="stat__sub">当前账户额度</div></div>
     </section>
 
     <div class="ui-tabs" role="tablist" aria-label="档案室分区" style="margin-top:var(--space-10)">
@@ -154,6 +154,7 @@ def retrieve(file_id, pwd, save_path):
         </div>
         <div class="ui-row">
           <button class="ui-btn ui-btn--sm" type="button" data-copy-btn>复制示例</button>
+          <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/api-docs.php">完整 API 文档</a>
           <span class="ui-muted ui-text-sm">按 <kbd>/</kbd> 检索清单，<kbd>Esc</kbd> 关闭弹窗。</span>
         </div>
       </div>

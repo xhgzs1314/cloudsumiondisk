@@ -33,19 +33,50 @@ final class OrderRepository
         return $row ?: null;
     }
 
-    public function insertPending(string $orderNo, string $productKey, float $amount, string $userParam = ''): void
+    public function insertPending(string $orderNo, string $productKey, float $amount, string $userParam = '', ?string $buyerId = null): void
     {
         $stmt = Database::pdo()->prepare(
             'INSERT INTO `orders` (`orders`,`order_name`,`callway`,`finishtime`,`amount`,`status`,`idempotency_key`,`user_id`,`paid_at`)'
             . ' VALUES (?,?,?,?,?,?,?,?,?)'
         );
-        $stmt->execute([$orderNo, $productKey, 'yzf', date('Y-m-d H:i:s'), $amount, 'pending', $orderNo, $userParam, null]);
+        $stmt->execute([
+            $orderNo,
+            $productKey,
+            'yzf',
+            date('Y-m-d H:i:s'),
+            $amount,
+            'pending',
+            $orderNo,
+            ($buyerId !== null && $buyerId !== '') ? $buyerId : $userParam,
+            null,
+        ]);
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public function listByUser(string $userId, int $limit = 100): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT * FROM `orders` WHERE `user_id` = ? ORDER BY `finishtime` DESC LIMIT ' . (int)$limit
+        );
+        $stmt->execute([$userId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function findOwnedByNo(string $orderNo, string $userId): ?array
+    {
+        $stmt = Database::pdo()->prepare('SELECT * FROM `orders` WHERE `orders` = ? AND `user_id` = ? LIMIT 1');
+        $stmt->execute([$orderNo, $userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
     }
 
     public function markPaid(PDO $pdo, string $orderNo, string $productKey, string $cdk, float $amount, string $userParam, string $now, ?string $buyerId = null): void
     {
         $existing = $this->findByNoForUpdate($pdo, $orderNo);
-        $userId = $buyerId !== null && $buyerId !== '' ? $buyerId : $userParam;
+        $existingUserId = $existing !== null ? (string)($existing['user_id'] ?? '') : '';
+        $userId = ($buyerId !== null && $buyerId !== '')
+            ? $buyerId
+            : ($existingUserId !== '' ? $existingUserId : $userParam);
         if ($existing === null) {
             $stmt = $pdo->prepare(
                 'INSERT INTO `orders` (`orders`,`order_name`,`callway`,`finishtime`,`amount`,`status`,`idempotency_key`,`user_id`,`paid_at`)'

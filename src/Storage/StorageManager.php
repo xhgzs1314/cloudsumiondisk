@@ -24,20 +24,54 @@ final class StorageManager
         return self::$local;
     }
 
-    public static function s3(): S3Storage
+    /** @return array<string,mixed> */
+    public static function s3Config(): array
     {
         $config = Settings::get('rainyun_oss', []);
         if (!is_array($config)) {
             $config = [];
         }
+        // 12-factor 环境变量覆盖（便于容器/联调/多环境切换，避免把密钥写进仓库配置）
+        $envMap = [
+            'endpoint' => 'CSD_S3_ENDPOINT',
+            'bucket' => 'CSD_S3_BUCKET',
+            'access_key_id' => 'CSD_S3_ACCESS_KEY',
+            'access_key_secret' => 'CSD_S3_SECRET_KEY',
+            'region' => 'CSD_S3_REGION',
+            'cacert' => 'CSD_S3_CA_BUNDLE',
+            'strategy' => 'CSD_S3_STRATEGY',
+        ];
+        foreach ($envMap as $key => $envName) {
+            $value = getenv($envName);
+            if ($value !== false && $value !== '') {
+                $config[$key] = $value;
+            }
+        }
+        if (getenv('CSD_S3_FORCE') === '1') {
+            $config['strategy'] = 's3';
+        }
         if (empty($config['region'])) {
             $config['region'] = 'rainyun';
         }
-        return new S3Storage($config);
+        return $config;
+    }
+
+    public static function s3Ready(): bool
+    {
+        $config = self::s3Config();
+        return !empty($config['bucket'])
+            && !empty($config['access_key_id'])
+            && !empty($config['access_key_secret']);
+    }
+
+    public static function s3(): S3Storage
+    {
+        return new S3Storage(self::s3Config());
     }
 
     /**
      * 上传前选择目标适配器：本地空间充足走本地，否则走 S3。
+     * 配置 strategy=s3（或 CSD_S3_FORCE=1）可强制全部对象走 S3，便于真实链路验证/纯对象存储部署。
      * @return array{name:string,storage:StorageInterface}
      */
     public static function forUpload(int $bytes): array
@@ -45,12 +79,10 @@ final class StorageManager
         $free = @disk_free_space(CSD_STORAGE_PATH) ?: @disk_free_space(CSD_ROOT);
         $margin = 256 * 1024 * 1024;
         $localOk = $free === false || (int)$free > ($bytes + $margin);
-        $s3Config = Settings::get('rainyun_oss', []);
-        $s3Ready = is_array($s3Config)
-            && !empty($s3Config['bucket'])
-            && !empty($s3Config['access_key_id'])
-            && !empty($s3Config['access_key_secret']);
-        if ($localOk || !$s3Ready) {
+        $s3Config = self::s3Config();
+        $s3Ready = self::s3Ready();
+        $forceS3 = $s3Ready && strtolower((string)($s3Config['strategy'] ?? '')) === 's3';
+        if (!$forceS3 && ($localOk || !$s3Ready)) {
             return ['name' => 'local', 'storage' => self::local()];
         }
         return ['name' => 's3', 'storage' => self::s3()];
@@ -86,6 +118,59 @@ final class StorageManager
             $target = self::forRecord($asets);
             return $target['storage']->size($target['key']);
         } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * 读取对象指定区间字节（预览/文本读取；仅用于受控长度，避免整文件入内存）。
+     */
+    public static function readBytes(string $asets, int $offset = 0, int $length = 262144): ?string
+    {
+        $offset = max(0, $offset);
+        $length = max(0, $length);
+        if ($length === 0) {
+            return '';
+        }
+        try {
+            if (str_starts_with($asets, 's3::>')) {
+                $target = self::forRecord($asets);
+                $url = $target['storage']->presignedUrl($target['key'], 300);
+                if ($url === '') {
+                    return null;
+                }
+                $ch = curl_init($url);
+                S3Storage::applyCurlTls($ch, self::s3Config());
+                curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+                curl_setopt($ch, CURLOPT_HTTPHEADER, ['Range: bytes=' . $offset . '-' . ($offset + $length - 1)]);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                $data = curl_exec($ch);
+                $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+                curl_close($ch);
+                if (!is_string($data) || ($code >= 400)) {
+                    return null;
+                }
+                return $data;
+            }
+            $local = self::local();
+            $path = $local->pathFor(ltrim($asets, '/'));
+            if (!is_file($path)) {
+                return null;
+            }
+            $handle = @fopen($path, 'rb');
+            if ($handle === false) {
+                return null;
+            }
+            if ($offset > 0) {
+                fseek($handle, $offset);
+            }
+            $data = fread($handle, $length);
+            fclose($handle);
+            return is_string($data) ? $data : null;
+        } catch (\Throwable $e) {
+            \App\Support\Logger::warning('read bytes failed: ' . $e->getMessage());
             return null;
         }
     }

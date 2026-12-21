@@ -77,11 +77,11 @@ final class PaymentService
     }
 
     /**
-     * 发起支付：金额与商品由服务端决定，写入本地 pending 订单。
+     * 发起支付：金额与商品由服务端决定，写入本地 pending 订单（P3 F-04 绑定登录用户）。
      * @param array<string,mixed> $post
-     * @return array{ok:bool,html?:string,message?:string}
+     * @return array{ok:bool,html?:string,message?:string,out_trade_no?:string}
      */
-    public static function checkout(array $post): array
+    public static function checkout(array $post, ?string $buyerUid = null): array
     {
         $outTradeNo = trim((string)($post['rmoney'] ?? ''));
         if (!Validator::orderNo($outTradeNo)) {
@@ -115,11 +115,24 @@ final class PaymentService
         if ($existing !== null && ($existing['status'] ?? '') === 'paid') {
             return ['ok' => false, 'message' => '该订单已支付'];
         }
+        if ($existing !== null && !empty($existing['user_id']) && $buyerUid !== null && $buyerUid !== ''
+            && (string)$existing['user_id'] !== $buyerUid) {
+            return ['ok' => false, 'message' => '订单号已被占用，请刷新后重试'];
+        }
         if ($existing === null) {
             try {
-                $repo->insertPending($outTradeNo, $productKey, (float)$product['amount'], $contact);
+                $repo->insertPending($outTradeNo, $productKey, (float)$product['amount'], $contact, $buyerUid);
             } catch (\Throwable $e) {
                 Logger::warning('pending order insert failed: ' . $e->getMessage());
+            }
+        } elseif ($buyerUid !== null && $buyerUid !== '' && empty($existing['user_id'])) {
+            $repo->updateStatus($outTradeNo, 'pending');
+            // 兼容旧 pending 订单无 user_id 时补写归属（保持幂等键不变）
+            try {
+                \App\Support\Database::pdo()->prepare('UPDATE `orders` SET `user_id` = ? WHERE `orders` = ? AND (`user_id` IS NULL OR `user_id` = \'\')')
+                    ->execute([$buyerUid, $outTradeNo]);
+            } catch (\Throwable $e) {
+                Logger::warning('pending order owner bind failed: ' . $e->getMessage());
             }
         }
         $cfg = self::epayConfig();
@@ -138,8 +151,8 @@ final class PaymentService
             'money' => number_format((float)$product['amount'], 2, '.', ''),
             'param' => $param,
         ]);
-        AuditService::record('payment_checkout', 'order', $outTradeNo, null, 'amount=' . $product['amount']);
-        return ['ok' => true, 'html' => $html];
+        AuditService::record('payment_checkout', 'order', $outTradeNo, $buyerUid, 'amount=' . $product['amount']);
+        return ['ok' => true, 'html' => $html, 'out_trade_no' => $outTradeNo];
     }
 
     /**

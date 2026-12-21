@@ -83,9 +83,15 @@ $tables = tableNames($pdo, $testDb);
 $missing = array_values(array_diff($expectedTables, $tables));
 check('empty db has full schema', empty($missing), 'missing=' . implode(',', $missing));
 $cols = $pdo->query("SHOW COLUMNS FROM `user`")->fetchAll(PDO::FETCH_COLUMN);
-check('user has status/role/timestamps', !array_diff(['status', 'role', 'password_algo', 'created_at', 'updated_at'], $cols));
+check('user has status/role/timestamps', !array_diff(['status', 'role', 'password_algo', 'created_at', 'updated_at', 'session_epoch', 'mail_verified_at'], $cols));
 $orderCols = $pdo->query("SHOW COLUMNS FROM `orders`")->fetchAll(PDO::FETCH_COLUMN);
 check('orders has payment state columns', !array_diff(['amount', 'status', 'idempotency_key', 'paid_at', 'product_key'], $orderCols));
+$fileCols = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('files has soft-delete/tags columns', !array_diff(['deleted_at', 'tags'], $fileCols));
+$dicCols = $pdo->query("SHOW COLUMNS FROM `dic`")->fetchAll(PDO::FETCH_COLUMN);
+check('dic has soft-delete/icon columns', !array_diff(['deleted_at', 'icon'], $dicCols));
+$shareCols = $pdo->query("SHOW COLUMNS FROM `shares`")->fetchAll(PDO::FETCH_COLUMN);
+check('shares has access count columns', !array_diff(['access_count', 'last_access_at'], $shareCols));
 
 // 2. 已有数据升级/回滚不丢行
 $pdo->exec("INSERT INTO `user` (`id`,`username`,`password`,`bdmail`,`capacity`,`rate`,`rated`,`capacityed`,`vip`,`qddate`) VALUES ('MIGUSER','mig','x','m@example.com',1,1,0,0,'1970-01-01','1970-01-01')");
@@ -97,6 +103,17 @@ check('down 002 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `us
 [$code, $out, $err] = runMigrate(['up', '002_p2_architecture', '--database=' . $testDb]);
 check('existing db re-up 002 exit 0', $code === 0, $out . $err);
 check('re-up keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+
+// 2.1 P3 003 迁移可下可上、不丢行
+[$code, $out, $err] = runMigrate(['down', '003_p3_features', '--database=' . $testDb]);
+check('existing db down 003 exit 0', $code === 0, $out . $err);
+$colsDown003 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('down 003 removes files.deleted_at/tags', !in_array('deleted_at', $colsDown003, true) && !in_array('tags', $colsDown003, true));
+check('down 003 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+[$code, $out, $err] = runMigrate(['up', '003_p3_features', '--database=' . $testDb]);
+check('existing db re-up 003 exit 0', $code === 0, $out . $err);
+$colsUp003 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('re-up 003 restores files columns', !array_diff(['deleted_at', 'tags'], $colsUp003));
 
 // 3. 全量回滚 → 重建
 [$code, $out, $err] = runMigrate(['down', 'all', '--database=' . $testDb]);
@@ -110,7 +127,7 @@ $tablesFinal = tableNames($pdo, $testDb);
 $missingFinal = array_values(array_diff($expectedTables, $tablesFinal));
 check('re-up restores full schema', empty($missingFinal), 'missing=' . implode(',', $missingFinal));
 [$code, $out, $err] = runMigrate(['status', '--database=' . $testDb]);
-check('status lists 3 applied migrations', $code === 0 && substr_count($out, '[x]') === 3, $out);
+check('status lists 4 applied migrations', $code === 0 && substr_count($out, '[x]') === 4, $out);
 
 // 清理测试库表，保持可重复运行
 dropAllTables($pdo, $testDb);

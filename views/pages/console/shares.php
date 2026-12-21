@@ -1,5 +1,11 @@
 <?php
-/** @var string $spaceUrl @var array<string,string> $config @var string $noticeText @var string $session_token_enc */
+/** @var string $spaceUrl @var array<string,string> $config @var string $noticeText @var string $session_token_enc @var array<int,array<string,mixed>> $shareLinks @var array<int,array<string,mixed>> $userFiles @var array<int,array<string,mixed>> $userFolders */
+$statusLabel = [
+    'active' => ['生效中', 'ui-badge--success'],
+    'expired' => ['已过期', 'ui-badge--warning'],
+    'revoked' => ['已撤销', 'ui-badge--danger'],
+    'invalid' => ['资源失效', 'ui-badge--danger'],
+];
 ?>
         <div class="section-head"><span class="section-head__num">02 — 交付处</span><h2>分享空间</h2><span class="section-head__note">DELIVERY / SHARE</span></div>
         <div class="ui-stack">
@@ -12,6 +18,90 @@
               <label class="ui-field__label" for="input-space">我的交付地址</label>
               <input id="input-space" class="ui-field__control" value="<?= e($spaceUrl) ?>" disabled type="text" aria-label="分享空间地址">
               <button class="ui-btn ui-btn--sm" type="button" onclick="spaceconfig_copy()">复制地址</button>
+            </div>
+          </section>
+
+          <section class="dossier" id="share-links">
+            <div class="dossier-sheet__head">
+              <div><span class="micro-label">SHARE LINKS / 分享链接</span><h2 style="font-size:20px;margin-top:6px">单文件 / 卷宗分享</h2></div>
+              <span class="ui-badge">有效期 · 权限 · 撤销</span>
+            </div>
+            <form class="ui-form p3-share-form" id="share-link-form" style="margin-top:var(--space-5)">
+              <div class="ui-form-grid">
+                <div class="ui-field">
+                  <label class="ui-field__label" for="link-resource">分享对象<span class="ui-field__required">*</span></label>
+                  <select class="ui-field__control" id="link-resource" name="resource" required>
+                    <?php if (empty($userFiles) && empty($userFolders)): ?>
+                      <option value="">暂无可分享的文件或卷宗</option>
+                    <?php endif; ?>
+                    <?php foreach ($userFiles as $f): ?>
+                      <option value="file:<?= e($f['id']) ?>">[文件] <?= e($f['names']) ?></option>
+                    <?php endforeach; ?>
+                    <?php foreach ($userFolders as $d): ?>
+                      <option value="dir:<?= e($d['id']) ?>">[卷宗] <?= e($d['names']) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="link-expires">有效期</label>
+                  <select class="ui-field__control" id="link-expires" name="expires_in">
+                    <option value="1">1 天</option>
+                    <option value="7" selected>7 天</option>
+                    <option value="30">30 天</option>
+                    <option value="0">永久有效</option>
+                  </select>
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="link-permission">访问权限</label>
+                  <select class="ui-field__control" id="link-permission" name="permission">
+                    <option value="download" selected>可查看并下载</option>
+                    <option value="view">仅在线查看（不可下载）</option>
+                  </select>
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="link-password">访问密码（可选）</label>
+                  <input class="ui-field__control" type="text" id="link-password" name="password" maxlength="64" placeholder="留空表示无需密码，至少 4 位" autocomplete="off">
+                </div>
+              </div>
+              <div class="ui-row" style="margin-top:var(--space-4)">
+                <button class="ui-btn" type="submit">生成分享链接</button>
+                <span class="ui-muted ui-text-sm" data-share-link-result role="status"></span>
+              </div>
+            </form>
+            <div style="margin-top:var(--space-6)">
+              <div class="dossier-sheet__head"><div><span class="micro-label">ISSUED / 已生成</span><h3 style="font-size:16px;margin-top:6px">分享链接清单</h3></div><span class="ui-badge"><?= count($shareLinks) ?> 条</span></div>
+              <?php if (empty($shareLinks)): ?>
+                <div class="ui-state" style="margin-top:var(--space-4)"><div class="ui-state__title">还没有分享链接</div><div class="ui-state__desc">在上方选择对象、有效期与权限后生成。</div></div>
+              <?php else: ?>
+                <div class="ui-table-wrap" style="margin-top:var(--space-4)">
+                  <table class="ui-table">
+                    <thead><tr><th scope="col">对象</th><th scope="col">权限</th><th scope="col">有效期至</th><th scope="col">状态</th><th scope="col">访问</th><th scope="col">链接</th><th scope="col">操作</th></tr></thead>
+                    <tbody>
+                      <?php foreach ($shareLinks as $link): [$label, $badge] = $statusLabel[$link['status']] ?? ['未知', '']; ?>
+                        <tr data-link-row="<?= (int)$link['id'] ?>">
+                          <td>
+                            <div class="ui-truncate" title="<?= e($link['resource_name']) ?>"><?= e(mb_substr((string)$link['resource_name'], 0, 24, 'UTF-8')) ?></div>
+                            <div class="ui-muted ui-text-xs"><?= $link['resource_type'] === 'dir' ? '卷宗' : '文件' ?><?= !empty($link['requires_password']) ? ' · 需密码' : '' ?></div>
+                          </td>
+                          <td><?= $link['permission'] === 'download' ? '查看+下载' : '仅查看' ?></td>
+                          <td class="ui-nowrap ui-text-sm"><?= e($link['expires_at'] ?: '永久') ?></td>
+                          <td><span class="ui-badge <?= e($badge) ?>"><?= e($label) ?></span></td>
+                          <td class="ui-text-sm"><?= (int)($link['access_count'] ?? 0) ?> 次</td>
+                          <td><input class="ui-field__control p3-link-url" type="text" readonly value="<?= e($link['url']) ?>" aria-label="分享链接地址"></td>
+                          <td>
+                            <div class="ui-row">
+                              <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-copy-link aria-label="复制分享链接">复制</button>
+                              <?php if ($link['status'] === 'active'): ?>
+                                <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" data-revoke-link="<?= (int)$link['id'] ?>" aria-label="撤销分享链接">撤销</button>
+                              <?php endif; ?>
+                            </div>
+                          </td>
+                        </tr>
+                      <?php endforeach; ?>
+                    </tbody>
+                  </table>
+                </div>
+              <?php endif; ?>
             </div>
           </section>
 

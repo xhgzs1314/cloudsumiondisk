@@ -9,7 +9,7 @@ use App\Support\Database;
 $pdo = Database::pdo();
 $pdo->exec('SET NAMES utf8mb4');
 
-$tables = ['orders', 'report', 'cdk', 'files', 'dic', 'user', 'users'];
+$tables = ['orders', 'report', 'cdk', 'files', 'dic', 'shares', 'audit_log', 'user', 'users'];
 $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
 foreach ($tables as $table) {
     $exists = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
@@ -19,6 +19,22 @@ foreach ($tables as $table) {
     }
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+// 清理测试相关 Redis 状态（限流窗口、验证码、打包记录、队列、WebDAV 鉴权缓存），保证 E2E 可重复运行
+try {
+    $redis = \App\Support\RedisClient::connection();
+    foreach (['sec:rl:*', 'csd:emailcode:*', 'csd:export:*', 'csd:dav_auth:*', 'csd:q:*', 'csd:sched:*'] as $pattern) {
+        foreach ((array)$redis->keys($pattern) as $key) {
+            $redis->del((string)$key);
+        }
+    }
+} catch (\Throwable $e) {
+    // Redis 不可用时不影响种子数据写入
+}
+foreach (glob(CSD_STORAGE_PATH . '/exports/*') ?: [] as $exportFile) {
+    if (is_file($exportFile)) {
+        @unlink($exportFile);
+    }
+}
 
 $uid = 'AC2026';
 $stmt = $pdo->prepare('INSERT INTO `user` (`id`,`username`,`password`,`bdmail`,`capacity`,`rate`,`rated`,`capacityed`,`vip`,`qddate`) VALUES (?,?,?,?,?,?,?,?,?,?)');
@@ -70,6 +86,19 @@ $stmt->execute(['ARCHIVE-2026-003', 0, 0, 30, '已停用']);
 $stmt = $pdo->prepare('INSERT INTO `orders` (`orders`,`order_name`,`callway`,`finishtime`,`amount`,`status`,`idempotency_key`,`user_id`,`paid_at`) VALUES (?,?,?,?,?,?,?,?,?)');
 $stmt->execute(['CS20261219001', '年度会员', 'yzf', '2026-12-19 16:22', 25.00, 'paid', 'CS20261219001', $uid, '2026-12-19 16:22:00']);
 $stmt->execute(['CS20261210002', '容量扩展包', 'yzf', '2026-12-10 08:41', 12.00, 'paid', 'CS20261210002', $uid, '2026-12-10 08:41:00']);
+
+// P3 种子：标签 / 卷宗图标 / 分享链接（生效中 + 已过期）用于视觉审计与 E2E
+$pdo->exec("UPDATE `files` SET `tags` = '年度,合同' WHERE `id` = 'F2601'");
+$pdo->exec("UPDATE `files` SET `tags` = '照片,精选' WHERE `id` = 'F2605'");
+$pdo->exec("UPDATE `files` SET `tags` = '备份' WHERE `id` = 'F2606'");
+$pdo->exec("UPDATE `dic` SET `icon` = '◆' WHERE `id` = 'D01'");
+$pdo->exec("UPDATE `dic` SET `icon` = '✦' WHERE `id` = 'D02'");
+$pdo->exec("UPDATE `dic` SET `icon` = '◈' WHERE `id` = 'D03'");
+$pdo->exec("UPDATE `dic` SET `icon` = '▤' WHERE `id` = 'D04'");
+$now = date('Y-m-d H:i:s');
+$shareStmt = $pdo->prepare('INSERT INTO `shares` (`user_id`,`resource_type`,`resource_id`,`token`,`password_hash`,`expires_at`,`permission`,`created_at`,`access_count`) VALUES (?,?,?,?,?,?,?,?,?)');
+$shareStmt->execute([$uid, 'file', 'F2607', 'aabbccdd11223344aabbccdd11223344', null, date('Y-m-d H:i:s', time() + 7 * 86400), 'download', $now, 3]);
+$shareStmt->execute([$uid, 'dir', 'D01', 'ffeeddcc55667788ffeeddcc55667788', null, date('Y-m-d H:i:s', time() - 86400), 'view', $now, 1]);
 
 echo 'seeded: files=' . $pdo->query('SELECT COUNT(*) FROM files')->fetchColumn()
     . ' dirs=' . $pdo->query('SELECT COUNT(*) FROM dic')->fetchColumn()

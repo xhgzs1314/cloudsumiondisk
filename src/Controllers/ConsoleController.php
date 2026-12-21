@@ -152,15 +152,25 @@ final class ConsoleController extends Controller
         $listing = \App\Services\FileService::listDirectory($uid, $ctx['pathid']);
         foreach ($listing['files'] as &$file) {
             $file['enc_id'] = Crypto::encodeId((string)$file['id']);
+            $file['tag_list'] = ($file['tags'] ?? '') !== '' ? explode(',', (string)$file['tags']) : [];
+            $file['ext'] = strtolower(pathinfo((string)$file['names'], PATHINFO_EXTENSION));
         }
         unset($file);
+        $dirRepo = new DirectoryRepository();
         $this->view('console/upload', array_merge($ctx, [
             'pageTitle' => '文件管理 · 云岚档案局',
             'uiTitle' => '文件管理',
             'uiActive' => 'upload',
             'folders' => $listing['folders'],
             'files' => $listing['files'],
-            'pageScripts' => ['/ast/sweetalert/sweetalert2.all.js', '/ast/message/message.min.js', '/ast/console-file.js'],
+            'allFolders' => $dirRepo->listAllActive($uid),
+            'pageScripts' => [
+                '/ast/sweetalert/sweetalert2.all.js',
+                '/ast/message/message.min.js',
+                '/ast/console-file.js',
+                '/ast/ui/preview.js',
+                '/ast/ui/console-p3.js',
+            ],
             'bodyClass' => 'ui-page',
         ]), 'app');
     }
@@ -170,6 +180,11 @@ final class ConsoleController extends Controller
         $uid = $this->uid($request);
         $ctx = $this->context($request, $uid);
         $config = ShareService::readConfig($uid);
+        $files = (new FileRepository())->listByOwner($uid);
+        foreach ($files as &$file) {
+            $file['enc_id'] = Crypto::encodeId((string)$file['id']);
+        }
+        unset($file);
         $this->view('console/shares', array_merge($ctx, [
             'pageTitle' => '分享空间管理 · 云岚档案局',
             'uiTitle' => '分享空间管理',
@@ -177,7 +192,10 @@ final class ConsoleController extends Controller
             'spaceUrl' => ShareService::spaceUrl($uid),
             'config' => $config['raw'],
             'noticeText' => $config['notice_text'],
-            'pageScripts' => ['/ast/sweetalert/sweetalert2.all.js'],
+            'shareLinks' => ShareService::listLinks($uid),
+            'userFiles' => $files,
+            'userFolders' => (new DirectoryRepository())->listAllActive($uid),
+            'pageScripts' => ['/ast/sweetalert/sweetalert2.all.js', '/ast/ui/console-p3.js'],
             'bodyClass' => 'ui-page',
         ]), 'app');
     }
@@ -229,11 +247,14 @@ final class ConsoleController extends Controller
     {
         $uid = $this->uid($request);
         $ctx = $this->context($request, $uid);
+        $user = (new UserRepository())->findById($uid) ?? [];
         $this->view('console/checkin', array_merge($ctx, [
             'pageTitle' => '每日签到 · 云岚档案局',
             'uiTitle' => '每日签到',
             'uiActive' => 'checkin',
-            'pageScripts' => ['/ast/sweetalert/sweetalert2.all.js'],
+            'rateBg' => round((float)($user['rate'] ?? 0), 2),
+            'ratedBg' => round((float)($user['rated'] ?? 0), 2),
+            'pageScripts' => ['/ast/sweetalert/sweetalert2.all.js', '/ast/ui/console-p3.js'],
             'bodyClass' => 'ui-page',
         ]), 'app');
     }
@@ -245,7 +266,7 @@ final class ConsoleController extends Controller
         $this->view('console/set', array_merge($ctx, [
             'pageTitle' => '账号设置 · 云岚档案局',
             'uiTitle' => '账号设置',
-            'uiActive' => '',
+            'uiActive' => 'set',
             'pageScripts' => [],
             'bodyClass' => 'ui-page',
         ]), 'app');

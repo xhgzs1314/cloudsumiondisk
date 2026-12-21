@@ -501,7 +501,9 @@ document.querySelectorAll('#report_ico_one_file').forEach((item) => {
             Swal.fire('Error', '请先登录', 'error');
             return;
         }
-        const item2 = item.parentElement.querySelectorAll('i')[0];
+        const row = item.closest('.file-item');
+        const item2 = row ? row.querySelector('.file-name-container') : null;
+        if (!item2) return;
         var file_name_o = item2.getAttribute('data-name');
         var file_ids_o = item2.getAttribute('data-fileid');
         Swal.fire({
@@ -571,7 +573,9 @@ document.querySelectorAll('#report_ico_one_folder').forEach((item) => {
             Swal.fire('Error', '请先登录', 'error');
             return;
         }
-        const item2 = item.parentElement.parentElement.querySelectorAll('span')[0];
+        const row = item.closest('.file-item');
+        const item2 = row ? row.querySelector('.dic-name') : null;
+        if (!item2) return;
         var file_name_o = item2.getAttribute('data-name');
         var file_ids_o = item2.getAttribute('data-fileid');
         Swal.fire({
@@ -663,14 +667,17 @@ document.getElementById('newfoldernamesubmit').addEventListener('click', functio
         return;
     }
     const folderid = document.getElementById('newfoldernamesubmit').getAttribute('data-fileid');
+    const iconEl = document.getElementById('foldericonnew');
+    const icon = iconEl ? iconEl.value : '';
     const userid = sessionStorage.getItem('user');
     var data = {
         userid: userid,
         token: _encok_tokens,
         newname: newname,
-        fileid: folderid
+        fileid: folderid,
+        icon: icon
     }
-    $("#pop1_updatename_folder").fadeOut();
+    $("#pop1_updatename_folder").hide();
     fetch('/apicommand/updatefoldername/', {
         method: "POST",
         headers: {
@@ -717,15 +724,18 @@ document.getElementById('newfilenamesubmit').addEventListener('click', function 
         newpwd = 'null';
     }
     const fileid = document.getElementById('newfilenamesubmit').getAttribute('data-fileid');
+    const tagsEl = document.getElementById('filetags');
+    const tags = tagsEl ? tagsEl.value : '';
     const userid = sessionStorage.getItem('user');
     var data = {
         userid: userid,
         token: _encok_tokens,
         newname: newname,
         fileid: fileid,
-        newpwd: newpwd
+        newpwd: newpwd,
+        tags: tags
     }
-    $("#pop1_updatename_file").fadeOut();
+    $("#pop1_updatename_file").hide();
     fetch('/apicommand/update/', {
         method: "POST",
         headers: {
@@ -764,12 +774,17 @@ document.getElementById('newfilenamesubmit').addEventListener('click', function 
 document.querySelectorAll('#edit_ico_one_folder').forEach((item) => {
     item.addEventListener('click', function () {
         $(document).ready(function () {
-            $("#pop1_updatename_folder").fadeIn();
-            const item2 = item.parentElement.parentElement.querySelectorAll('span')[0];
+            $("#pop1_updatename_folder").show();
+            const row = item.closest('.file-item');
+            const item2 = row ? row.querySelector('.dic-name') : null;
+            if (!item2) return;
             var file_ids_o = item2.getAttribute('data-fileid');
             document.getElementById('newfoldernamesubmit').setAttribute('data-fileid', file_ids_o);
-            $("#pop1_updatename_folder_falsebtn").click(function () {
-                $("#pop1_updatename_folder").fadeOut();
+            document.getElementById('foldernamenew').value = item2.getAttribute('data-name') || '';
+            const iconEl = document.getElementById('foldericonnew');
+            if (iconEl) iconEl.value = item2.getAttribute('data-icon') || '';
+            $("#pop1_updatename_folder_falsebtn").off('click').on('click', function () {
+                $("#pop1_updatename_folder").hide();
             });
         });
     });
@@ -777,14 +792,20 @@ document.querySelectorAll('#edit_ico_one_folder').forEach((item) => {
 document.querySelectorAll('#edit_ico_one_file').forEach((item) => {
     item.addEventListener('click', function () {
         $(document).ready(function () {
-            $("#pop1_updatename_file").fadeIn();
-            const item2 = item.parentElement.querySelectorAll('i')[0];
+            $("#pop1_updatename_file").show();
+            const row = item.closest('.file-item');
+            const item2 = row ? row.querySelector('.file-name-container') : null;
+            if (!item2) return;
             var file_ids_o = item2.getAttribute('data-fileid');
             var file_name_o = item2.getAttribute('data-name');
             document.getElementById('filenamenew').value = file_name_o;
+            const tagsEl = document.getElementById('filetags');
+            if (tagsEl) tagsEl.value = item2.getAttribute('data-tags') || '';
+            const pwdEl = document.getElementById('filepwdnew');
+            if (pwdEl) pwdEl.value = '';
             document.getElementById('newfilenamesubmit').setAttribute('data-fileid', file_ids_o);
-            $("#pop2_updatename_folder_falsebtn").click(function () {
-                $("#pop1_updatename_file").fadeOut();
+            $("#pop2_updatename_folder_falsebtn").off('click').on('click', function () {
+                $("#pop1_updatename_file").hide();
             });
         });
     });
@@ -855,22 +876,22 @@ document.addEventListener("DOMContentLoaded", () => {
             e.preventDefault();
             item.classList.remove("over");
             if (draggedItem !== item) {
-                if (item.className === 'file-name-container' || draggedItem.className === 'file-back') {
+                if (item.classList.contains('file-name-container') || draggedItem.classList.contains('file-back')) {
                     Qmsg.error('不能移动到文件内');
                     return;
                 }
                 var opinion = null;
                 var opinion2 = null;
-                if (draggedItem.className === 'file-name-container') {
+                if (draggedItem.classList.contains('file-name-container')) {
                     opinion = 'fi';
-                } else if (draggedItem.className === 'dic-name') {
+                } else if (draggedItem.classList.contains('dic-name')) {
                     opinion = 'fo';
                 }
-                if (item.className === 'file-back') {
+                if (item.classList.contains('file-back')) {
                     opinion = 'fl';
-                    if (draggedItem.className === 'file-name-container') {
+                    if (draggedItem.classList.contains('file-name-container')) {
                         opinion2 = 'fi';
-                    } else if (draggedItem.className === 'dic-name') {
+                    } else if (draggedItem.classList.contains('dic-name')) {
                         opinion2 = 'fo';
                     }
                 }

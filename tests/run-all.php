@@ -131,7 +131,8 @@ $gate = static function (string $name, callable $matcher) use ($appFiles): void 
     }
     printRunState($name, empty($hits), empty($hits) ? '' : implode(', ', array_slice($hits, 0, 6)));
 };
-$gate('no eval / new Function in first-party code', static fn (string $c): bool => (bool)preg_match('/\beval\s*\(|new\s+Function\s*\(/', $c));
+// 仅匹配 PHP eval 语言结构与 JS new Function；排除 phpredis 合法方法调用 $redis->eval( Lua )
+$gate('no eval / new Function in first-party code', static fn (string $c): bool => (bool)preg_match('/(?<![>:\w])eval\s*\(|new\s+Function\s*\(/', $c));
 $gate('no new mysqli in first-party code', static fn (string $c): bool => (bool)preg_match('/new\s+mysqli\b/', $c));
 $gate('no require/include of request superglobals', static fn (string $c): bool => (bool)preg_match('/(require|include)(_once)?\s*\(\s*\$_(POST|GET|REQUEST|COOKIE)/i', $c));
 $gate('no interpolated query() SQL strings', static fn (string $c): bool => (bool)preg_match('/->query\s*\(\s*["\'][^"\']*\$/', $c));
@@ -199,8 +200,9 @@ if (is_resource($probe)) {
         if ($started) {
             runCmd('p0-http-verify.ps1', ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $root . '/tests/p0-http-verify.ps1']);
             runCmd('console-auth-e2e.cjs', ['node', $root . '/tests/e2e/console-auth-e2e.cjs']);
-            runCmd('ui-audit.cjs (137)', ['node', $root . '/tests/e2e/ui-audit.cjs']);
+            runCmd('ui-audit.cjs', ['node', $root . '/tests/e2e/ui-audit.cjs']);
             runCmd('p2-e2e.cjs', ['node', $root . '/tests/e2e/p2-e2e.cjs']);
+            runCmd('p3-e2e.cjs', ['node', $root . '/tests/e2e/p3-e2e.cjs']);
         }
         proc_terminate($server);
         proc_close($server);

@@ -95,4 +95,29 @@ final class StorageTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $storage->presignedUrl('x.txt');
     }
+
+    public function testS3RangePresignedSignsRangeHeaderAndPartUrl(): void
+    {
+        $storage = new S3Storage([
+            'endpoint' => 'https://s3.example.test/',
+            'bucket' => 'demo-bucket',
+            'access_key_id' => 'AKIA_TEST',
+            'access_key_secret' => 'SECRET_TEST',
+            'region' => 'test-region',
+        ]);
+        $url = $storage->presignedRangeUrl('folder/对象 name.txt', 0, 99, 300);
+        $parts = parse_url($url);
+        $this->assertIsArray($parts);
+        parse_str((string)($parts['query'] ?? ''), $query);
+        $signedHeaders = urldecode((string)($query['X-Amz-SignedHeaders'] ?? ''));
+        $this->assertSame('host;range', $signedHeaders);
+        $this->assertStringContainsString('demo-bucket', (string)($parts['path'] ?? ''));
+        $this->assertStringContainsString(rawurlencode('对象'), (string)($parts['path'] ?? ''));
+        $this->assertStringNotContainsString('Range', (string)($parts['path'] ?? ''));
+
+        $partUrl = $storage->presignedUploadPartUrl('k.bin', 'upload-123', 3, 600);
+        parse_str((string)parse_url($partUrl, PHP_URL_QUERY), $partQuery);
+        $this->assertSame('upload-123', (string)($partQuery['uploadId'] ?? ''));
+        $this->assertSame('3', (string)($partQuery['partNumber'] ?? ''));
+    }
 }

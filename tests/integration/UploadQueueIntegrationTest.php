@@ -149,8 +149,15 @@ final class UploadQueueIntegrationTest extends TestCase
         $this->assertGreaterThan(0, (float)(new UserRepository())->findById($uid)['capacityed']);
         $this->assertSame(0, QuotaService::reservedBytes($uid));
 
+        // P3 F-07：删除进入回收站（保留存储），彻底删除后再移除存储与数据行
         $del = FileService::deleteFile($uid, Crypto::encodeId($row['id']));
         $this->assertTrue($del['success']);
+        $this->assertTrue(StorageManager::local()->exists($row['asets']));
+        $deletedRow = $this->findFile($uid, $name);
+        $this->assertNotNull($deletedRow);
+        $this->assertNotEmpty($deletedRow['deleted_at']);
+        $purged = \App\Services\RecycleBinService::purge($uid, [Crypto::encodeId($row['id'])], []);
+        $this->assertTrue($purged['success'], json_encode($purged, JSON_UNESCAPED_UNICODE));
         $this->assertFalse(StorageManager::local()->exists($row['asets']));
         $this->assertNull($this->findFile($uid, $name));
     }

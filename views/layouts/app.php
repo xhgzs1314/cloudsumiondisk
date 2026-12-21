@@ -16,6 +16,7 @@ $pageScripts = $pageScripts ?? [];
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? ($uiTitle . ' · 云岚档案局')) ?></title>
+  <meta name="csrf-token" content="<?= e(\App\Support\Csrf::token()) ?>">
   <link rel="icon" href="/ast/logo/logo.ico">
   <link rel="stylesheet" href="/ast/ui/tokens.css">
   <link rel="stylesheet" href="/ast/ui/components.css">
@@ -32,6 +33,10 @@ $pageScripts = $pageScripts ?? [];
       <header class="ui-workspace__head">
         <button class="ui-icon-btn ui-menu-toggle" type="button" data-ui-sidebar-toggle aria-label="打开导航菜单">☰</button>
         <nav class="ui-breadcrumb" aria-label="面包屑" style="margin:0"><li>控制台</li><li><?= e($uiTitle) ?></li></nav>
+        <form class="ui-header-search" method="get" action="/console/search.php" role="search">
+          <label class="sr-only" for="topbar-search">搜索档案</label>
+          <input class="ui-field__control" id="topbar-search" name="q" type="search" placeholder="搜索档案（按 / 聚焦）" data-ui-search aria-label="搜索档案">
+        </form>
         <div class="ui-header__actions">
           <button class="ui-icon-btn" type="button" data-ui-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">◐</button>
           <a class="ui-btn ui-btn--sm" href="/console/upload.php">归档文件</a>

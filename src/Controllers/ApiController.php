@@ -97,11 +97,24 @@ final class ApiController
     public function update(Request $request): void
     {
         [$data, $uid] = $this->authBody($request);
+        $tags = array_key_exists('tags', $data) ? (string)$data['tags'] : null;
         $result = FileService::updateFileMeta(
             $uid,
             (string)($data['fileid'] ?? ''),
             (string)($data['newname'] ?? ''),
-            (string)($data['newpwd'] ?? '')
+            (string)($data['newpwd'] ?? ''),
+            $tags
+        );
+        Response::json($result);
+    }
+
+    public function updatetags(Request $request): void
+    {
+        [$data, $uid] = $this->authBody($request);
+        $result = FileService::updateFileTags(
+            $uid,
+            (string)($data['fileid'] ?? ''),
+            (string)($data['tags'] ?? '')
         );
         Response::json($result);
     }
@@ -122,7 +135,15 @@ final class ApiController
     public function updatefoldername(Request $request): void
     {
         [$data, $uid] = $this->authBody($request);
-        $result = FileService::renameDirectory($uid, (string)($data['fileid'] ?? ''), (string)($data['newname'] ?? ''));
+        $icon = array_key_exists('icon', $data) ? (string)$data['icon'] : null;
+        $result = FileService::renameDirectory($uid, (string)($data['fileid'] ?? ''), (string)($data['newname'] ?? ''), $icon);
+        Response::json($result);
+    }
+
+    public function updatefoldericon(Request $request): void
+    {
+        [$data, $uid] = $this->authBody($request);
+        $result = FileService::updateDirectoryIcon($uid, (string)($data['fileid'] ?? ''), (string)($data['icon'] ?? ''));
         Response::json($result);
     }
 

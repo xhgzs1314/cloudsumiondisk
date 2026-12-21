@@ -23,4 +23,28 @@ final class UploadController
         $result = UploadService::handle($server, $headers, $request->rawBody());
         Response::json($result);
     }
+
+    /**
+     * 直传初始化（POST /upload/init）：签发 S3 UploadPart 预签名 URL。
+     */
+    public function initDirect(Request $request): void
+    {
+        $payload = $request->json();
+        if (!$payload) {
+            $payload = $request->allPost();
+        }
+        Response::json(UploadService::initDirect($request->headers(), $payload));
+    }
+
+    /**
+     * 直传完成/中止（POST /upload/complete）。
+     */
+    public function completeDirect(Request $request): void
+    {
+        $payload = $request->json();
+        if (!$payload) {
+            $payload = $request->allPost();
+        }
+        Response::json(UploadService::completeDirect($request->headers(), $payload));
+    }
 }

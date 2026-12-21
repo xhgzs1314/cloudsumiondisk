@@ -39,6 +39,21 @@ final class Session
         if (!$authorized || !$notExpired || $uid === '' || !Validator::uid($uid)) {
             return null;
         }
+        // F-02：改密/重置密码会递增 session_epoch，旧会话 Cookie 立即失效（全端退出）
+        try {
+            $row = (new \App\Repositories\UserRepository())->findById($uid);
+            if ($row === null) {
+                return null;
+            }
+            $currentEpoch = (int)($row['session_epoch'] ?? 0);
+            $sessionEpoch = isset($_SESSION['session_epoch']) ? (int)$_SESSION['session_epoch'] : 0;
+            if ($sessionEpoch !== $currentEpoch) {
+                return null;
+            }
+        } catch (\Throwable $e) {
+            // 数据库不可用时保持鉴权失败（默认拒绝），避免绕过会话纪元校验
+            return null;
+        }
         return $uid;
     }
 
@@ -64,7 +79,7 @@ final class Session
         }
     }
 
-    public static function loginConsole(string $uid, string $username): void
+    public static function loginConsole(string $uid, string $username, int $epoch = 0): void
     {
         self::start(self::CONSOLE_LIFETIME);
         session_regenerate_id(true);
@@ -83,6 +98,7 @@ final class Session
         $_SESSION['authorized'] = true;
         $_SESSION['expires_at'] = time() + self::CONSOLE_LIFETIME;
         $_SESSION['user_id'] = $uid;
+        $_SESSION['session_epoch'] = $epoch;
     }
 
     public static function loginAdmin(): void

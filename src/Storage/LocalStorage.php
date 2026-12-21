@@ -162,6 +162,21 @@ final class LocalStorage implements StorageInterface
         return '';
     }
 
+    public function presignedRangeUrl(string $key, int $start, int $end, int $ttl = 300): string
+    {
+        return '';
+    }
+
+    public function presignedUploadPartUrl(string $key, string $uploadId, int $partNumber, int $ttl = 3600): string
+    {
+        return '';
+    }
+
+    public function listParts(string $key, string $uploadId): array
+    {
+        return [];
+    }
+
     private function assertSafeKey(string $key): void
     {
         if ($key === '' || str_contains($key, "\0") || str_contains($key, '\\')

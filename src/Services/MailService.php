@@ -64,6 +64,57 @@ final class MailService
         }
     }
 
+    /**
+     * 发送注册/找回密码邮箱验证码（P3 F-01，服务端生成，仅内嵌验证码与用途）。
+     * @return array{ok:bool,message:string}
+     */
+    public static function sendVerificationCode(string $to, string $purpose, string $code): array
+    {
+        $to = strtolower(trim($to));
+        if (!\App\Support\Validator::email($to) || !in_array($purpose, ['register', 'reset'], true) || !preg_match('/^\d{6}$/', $code)) {
+            return ['ok' => false, 'message' => '邮件请求不合法'];
+        }
+        $ip = Security::clientIp();
+        if (!RateLimiter::allow('mail_code_ip', $ip, 20, 3600)
+            || !RateLimiter::allow('mail_code_to', $to, 8, 3600)) {
+            return ['ok' => false, 'message' => '发送过于频繁，请稍后再试'];
+        }
+        $settings = Settings::get('setting_mail_array', []);
+        if (trim((string)($settings['smtp_host'] ?? '')) === '') {
+            return ['ok' => false, 'message' => '邮件服务未配置，请联系管理员'];
+        }
+        $root = CSD_ROOT . '/';
+        require_once $root . 'phpmailer/src/Exception.php';
+        require_once $root . 'phpmailer/src/PHPMailer.php';
+        require_once $root . 'phpmailer/src/SMTP.php';
+        try {
+            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+            $mail->CharSet = 'UTF-8';
+            $mail->SMTPDebug = 0;
+            $mail->isSMTP();
+            $mail->Host = (string)($settings['smtp_host'] ?? '');
+            $mail->SMTPAuth = true;
+            $mail->Username = (string)($settings['smtp_user'] ?? '');
+            $mail->Password = (string)($settings['smtp_pass'] ?? '');
+            $mail->SMTPSecure = (string)($settings['smtp_secure'] ?? 'ssl');
+            $mail->Port = (int)($settings['smtp_port'] ?? 465);
+            $mail->setFrom((string)($settings['smtp_user'] ?? ''), '云岚档案局');
+            $mail->addAddress($to);
+            $mail->isHTML(true);
+            $label = $purpose === 'register' ? '注册验证' : '找回密码';
+            $mail->Subject = '云岚档案局 · ' . $label . '验证码';
+            $mail->Body = '<p>您的' . Security::h($label) . '验证码为：<strong>' . Security::h($code) . '</strong></p>'
+                . '<p>验证码 10 分钟内有效，请勿转发给他人。如非本人操作请忽略本邮件。</p>';
+            $mail->AltBody = $label . '验证码：' . $code . '（10 分钟内有效）';
+            $mail->send();
+            AuditService::record('mail_send', 'mail', $to, null, 'purpose=' . $purpose);
+            return ['ok' => true, 'message' => 'sent'];
+        } catch (\Throwable $e) {
+            Logger::error('send verification mail error: ' . $e->getMessage());
+            return ['ok' => false, 'message' => '邮件发送失败，请稍后再试'];
+        }
+    }
+
     /** 管理员邮箱登录挑战码（展示在登录页） */
     public static function adminLoginChallenge(): string
     {

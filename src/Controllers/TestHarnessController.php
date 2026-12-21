@@ -25,7 +25,7 @@ final class TestHarnessController
     {
         $this->guard();
         $page = preg_replace('/[^a-z]/', '', (string)$request->query('page', 'pannel'));
-        $allowed = ['upload', 'shares', 'vips', 'trafficandmore', 'datechar', 'pannel'];
+        $allowed = ['upload', 'shares', 'vips', 'trafficandmore', 'datechar', 'pannel', 'search', 'trash', 'orders', 'set'];
         if (!in_array($page, $allowed, true)) {
             $page = 'pannel';
         }
@@ -33,6 +33,7 @@ final class TestHarnessController
         $_SESSION['authorized'] = true;
         $_SESSION['expires_at'] = time() + 7200;
         $_SESSION['user_id'] = 'AC2026';
+        $_SESSION['session_epoch'] = (int)((new \App\Repositories\UserRepository())->sessionEpoch('AC2026') ?? 0);
         $_SESSION['token'] = AuthService::issueToken('AC2026');
         $_COOKIE['user_key'] = 'AC2026';
         $_COOKIE['user_key2'] = 'archivist';
@@ -40,6 +41,10 @@ final class TestHarnessController
         $controller = new ConsoleController();
         if ($page === 'pannel') {
             $controller->pannel($request);
+            return;
+        }
+        if (in_array($page, ['search', 'trash', 'orders'], true)) {
+            (new \App\Controllers\ConsoleToolController())->{$page}($request);
             return;
         }
         $controller->{$page}($request);

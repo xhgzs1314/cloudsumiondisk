@@ -197,13 +197,30 @@ final class ServiceIntegrationTest extends TestCase
         $this->assertTrue($moveFile['success']);
         $this->assertSame($rootId, $fileRepo->findOwned($uid, $fid)['isdic']);
 
+        // P3 F-07：删除改为软删除进入回收站，容量在彻底删除时释放
         $del = FileService::deleteDirectory($uid, $rootId);
         $this->assertTrue($del['success']);
         $this->assertNull($fileRepo->findById($fid));
         $this->assertNull($dirRepo->findOwned($uid, $rootId));
+        $this->assertNotNull($fileRepo->findOwnedIncludingDeleted($uid, $fid)['deleted_at']);
+        $this->assertEqualsWithDelta(1.0, (float)(new UserRepository())->findById($uid)['capacityed'], 0.001);
+
+        // 恢复：目录与子树恢复后重新可见
+        $restore = \App\Services\RecycleBinService::restore($uid, [], [$rootId]);
+        $this->assertTrue($restore['success'], json_encode($restore, JSON_UNESCAPED_UNICODE));
+        $this->assertNotNull($fileRepo->findById($fid));
+        $this->assertNotNull($dirRepo->findOwned($uid, $rootId));
+        $this->assertNull($fileRepo->findById($fid)['deleted_at'] ?? null);
+
+        // 再次软删除并彻底删除：释放容量与数据行
+        $this->assertTrue(FileService::deleteDirectory($uid, $rootId)['success']);
+        $purge = \App\Services\RecycleBinService::purge($uid, [], [$rootId]);
+        $this->assertTrue($purge['success'], json_encode($purge, JSON_UNESCAPED_UNICODE));
+        $this->assertNull($fileRepo->findOwnedIncludingDeleted($uid, $fid));
+        $this->assertNull($dirRepo->findOwnedIncludingDeleted($uid, $rootId));
         $this->assertLessThan(0.001, abs((float)(new UserRepository())->findById($uid)['capacityed']));
 
-        // 单文件删除：预置 0.5GB 已用，删除后归零
+        // 单文件软删除 → 彻底删除：预置 0.5GB 已用，彻底删除后归零
         (new UserRepository())->updateProfileField($uid, 'capacityed', 0.5, ['capacityed']);
         $fid2 = 'TG' . strtoupper(bin2hex(random_bytes(4)));
         $this->fileIds[] = $fid2;
@@ -213,7 +230,32 @@ final class ServiceIntegrationTest extends TestCase
             'numd' => -1, 'isdic' => '/', 'sizes' => 512.0,
         ]);
         $this->assertTrue(FileService::deleteFile($uid, Crypto::encodeId($fid2))['success']);
+        $this->assertNotNull($fileRepo->findOwnedIncludingDeleted($uid, $fid2));
+        $this->assertEqualsWithDelta(0.5, (float)(new UserRepository())->findById($uid)['capacityed'], 0.001);
+        $purge2 = \App\Services\RecycleBinService::purge($uid, [Crypto::encodeId($fid2)], []);
+        $this->assertTrue($purge2['success']);
         $this->assertLessThan(0.001, abs((float)(new UserRepository())->findById($uid)['capacityed']));
+
+        // 标签规范化与卷宗图标校验（F-10）
+        $fid3 = 'TH' . strtoupper(bin2hex(random_bytes(4)));
+        $this->fileIds[] = $fid3;
+        $fileRepo->insert([
+            'id' => $fid3, 'names' => 'tagged.txt', 'pwd' => 'null', 'froms' => $uid,
+            'timei' => date('Y-m-d H:i:s'), 'asets' => $uid . '/' . $fid3 . '_tagged.txt',
+            'numd' => -1, 'isdic' => '/', 'sizes' => 0.1, 'tags' => '年度,合同',
+        ]);
+        $this->assertSame('年度,合同', FileService::normalizeTags(' 年度，合同 #年度 ')['tags']);
+        $this->assertFalse(FileService::normalizeTags('bad<script>')['ok']);
+        $this->assertTrue(FileService::updateFileTags($uid, Crypto::encodeId($fid3), '待归档, 年度')['success']);
+        $this->assertSame('待归档,年度', $fileRepo->findOwned($uid, $fid3)['tags']);
+        $iconDir = FileService::createDirectory($uid, '图标卷宗', '/', '◆');
+        $this->assertTrue($iconDir['success']);
+        $iconDirId = (string)$iconDir['message'];
+        $this->dirIds[] = $iconDirId;
+        $this->assertSame('◆', $dirRepo->findOwned($uid, $iconDirId)['icon']);
+        $this->assertTrue(FileService::renameDirectory($uid, $iconDirId, '图标卷宗2', '✦')['success']);
+        $this->assertSame('✦', $dirRepo->findOwned($uid, $iconDirId)['icon']);
+        $this->assertFalse(FileService::renameDirectory($uid, $iconDirId, '图标卷宗2', '<script>')['success']);
     }
 
     public function testReportServiceValidationAndCreate(): void

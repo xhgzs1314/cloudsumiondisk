@@ -7,7 +7,7 @@ use App\Support\Database;
 use PDO;
 
 /**
- * shares（分享链接，P2 A-03/A-04 建的 schema；功能补齐在 P3 F-03）
+ * shares（分享链接，P2 A-03/A-04 schema；P3 F-03 功能落地）
  */
 final class ShareRepository
 {
@@ -24,7 +24,7 @@ final class ShareRepository
             $data['token'],
             $data['password_hash'] ?? null,
             $data['expires_at'] ?? null,
-            $data['permission'] ?? 'view',
+            $data['permission'] ?? 'download',
             $data['created_at'] ?? date('Y-m-d H:i:s'),
         ]);
         return (int)Database::pdo()->lastInsertId();
@@ -34,6 +34,14 @@ final class ShareRepository
     {
         $stmt = Database::pdo()->prepare('SELECT * FROM `shares` WHERE `token` = ? LIMIT 1');
         $stmt->execute([$token]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function findOwnedById(string $userId, int $id): ?array
+    {
+        $stmt = Database::pdo()->prepare('SELECT * FROM `shares` WHERE `id` = ? AND `user_id` = ? LIMIT 1');
+        $stmt->execute([$id, $userId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }
@@ -48,8 +56,16 @@ final class ShareRepository
 
     public function revoke(string $userId, int $id): bool
     {
-        $stmt = Database::pdo()->prepare('UPDATE `shares` SET `revoked_at` = NOW() WHERE `id` = ? AND `user_id` = ?');
+        $stmt = Database::pdo()->prepare('UPDATE `shares` SET `revoked_at` = NOW() WHERE `id` = ? AND `user_id` = ? AND `revoked_at` IS NULL');
         $stmt->execute([$id, $userId]);
         return $stmt->rowCount() > 0;
+    }
+
+    public function incrementAccess(int $id): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE `shares` SET `access_count` = `access_count` + 1, `last_access_at` = NOW() WHERE `id` = ?'
+        );
+        $stmt->execute([$id]);
     }
 }

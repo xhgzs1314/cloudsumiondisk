@@ -64,6 +64,8 @@ $bkg2 = $pd['bkg2'];
               </span>
             </div>
             <div class="file-toolbar ui-row">
+              <?php $fileExt = strtolower(pathinfo((string)$file['names'], PATHINFO_EXTENSION)); ?>
+              <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-preview-file data-preview-url="/files/preview.php?id=<?= e(rawurlencode((string)$file['enc_id'])) ?>&amp;space=<?= rawurlencode((string)($encToken ?? '')) ?>" data-ext="<?= e($fileExt) ?>" data-name="<?= e($file['names']) ?>" aria-label="预览文件" title="预览">预览</button>
               <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="report_ico_one_file" aria-label="举报文件" title="举报">举报</button>
               <button class="ui-btn ui-btn--sm" type="button" id="download_ico_one_file" role="button" tabindex="0" aria-label="下载文件" title="取阅" data-sizes="<?= e((string)($file['sizes'] * 1024 * 1024 * 1024)) ?>" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>">取阅</button>
             </div>

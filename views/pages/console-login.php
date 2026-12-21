@@ -22,6 +22,7 @@
           <div class="ui-tabs" role="tablist" aria-label="身份操作">
             <button class="ui-tab active" type="button" role="tab" aria-selected="true" data-target="login">登录</button>
             <button class="ui-tab" type="button" role="tab" aria-selected="false" data-target="register">注册</button>
+            <button class="ui-tab" type="button" role="tab" aria-selected="false" data-target="reset">找回密码</button>
           </div>
 
           <form class="ui-form" id="login-form">
@@ -33,25 +34,36 @@
           </form>
 
           <form class="ui-form" id="register-form" hidden>
+            <?= csrf_field() ?>
             <div class="ui-stack" style="gap:var(--space-4)">
-              <div class="ui-field"><label class="ui-field__label" for="zcuser">用户名</label><input class="ui-field__control" type="text" id="zcuser" placeholder="设定用户名" autocomplete="username"></div>
-              <div class="ui-field"><label class="ui-field__label" for="zcpass">密码</label><input class="ui-field__control" type="password" id="zcpass" placeholder="设定密码" autocomplete="new-password"></div>
+              <div class="ui-field"><label class="ui-field__label" for="zcuser">用户名</label><input class="ui-field__control" type="text" id="zcuser" placeholder="4-32 位字母、数字、下划线或连字符" autocomplete="username"></div>
+              <div class="ui-field"><label class="ui-field__label" for="zcpass">密码</label><input class="ui-field__control" type="password" id="zcpass" placeholder="6-72 位，建议字母+数字混合" autocomplete="new-password"></div>
               <div class="ui-field"><label class="ui-field__label" for="mail">邮箱</label><input class="ui-field__control" type="email" id="mail" placeholder="用于接收验证码" autocomplete="email"></div>
-              <div class="ui-field">
-                <label class="ui-field__label" for="accoutcode">图形校验</label>
-                <div class="ui-row">
-                  <input class="ui-field__control" type="text" id="accoutcode" placeholder="输入右侧字符" style="flex:1;min-width:120px">
-                  <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" onclick="createCode()" id="captcha-display" aria-label="点击刷新验证码">----</button>
-                </div>
-              </div>
               <div class="ui-field">
                 <label class="ui-field__label" for="mail_code">邮箱验证码</label>
                 <div class="ui-row">
-                  <input class="ui-field__control" type="text" id="mail_code" placeholder="请输入邮箱验证码" style="flex:1;min-width:120px">
+                  <input class="ui-field__control" type="text" id="mail_code" inputmode="numeric" maxlength="6" placeholder="6 位邮箱验证码" style="flex:1;min-width:120px">
                   <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="getmail" onclick="createmailCode()">获取验证码</button>
                 </div>
+                <div class="ui-field__hint">验证码由服务端生成并发送到邮箱，10 分钟内有效，仅用于本次注册。</div>
               </div>
               <button class="ui-btn ui-btn--block" type="button" onclick="regzc()">建立借阅证</button>
+            </div>
+          </form>
+
+          <form class="ui-form" id="reset-form" hidden method="post" action="/resetpassword.php">
+            <?= csrf_field() ?>
+            <div class="ui-stack" style="gap:var(--space-4)">
+              <div class="ui-field"><label class="ui-field__label" for="reset_mail">注册邮箱</label><input class="ui-field__control" type="email" id="reset_mail" name="mail" placeholder="请输入注册时使用的邮箱" autocomplete="email"></div>
+              <div class="ui-field">
+                <label class="ui-field__label" for="reset_code">邮箱验证码</label>
+                <div class="ui-row">
+                  <input class="ui-field__control" type="text" id="reset_code" name="mail_code" inputmode="numeric" maxlength="6" placeholder="6 位邮箱验证码" style="flex:1;min-width:120px">
+                  <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="reset_code_btn" onclick="createresetCode()">获取验证码</button>
+                </div>
+              </div>
+              <div class="ui-field"><label class="ui-field__label" for="reset_pass">新密码</label><input class="ui-field__control" type="password" id="reset_pass" name="new_password" placeholder="6-72 位新密码" autocomplete="new-password"></div>
+              <button class="ui-btn ui-btn--block" type="button" onclick="resetzc()">重置密码</button>
             </div>
           </form>
         </div>
