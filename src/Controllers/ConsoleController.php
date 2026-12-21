@@ -167,6 +167,7 @@ final class ConsoleController extends Controller
             'pageScripts' => [
                 '/ast/sweetalert/sweetalert2.all.js',
                 '/ast/message/message.min.js',
+                '/ast/ui/transfer.js',
                 '/ast/console-file.js',
                 '/ast/ui/preview.js',
                 '/ast/ui/console-p3.js',

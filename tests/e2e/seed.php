@@ -22,7 +22,7 @@ $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 // 清理测试相关 Redis 状态（限流窗口、验证码、打包记录、队列、WebDAV 鉴权缓存），保证 E2E 可重复运行
 try {
     $redis = \App\Support\RedisClient::connection();
-    foreach (['sec:rl:*', 'csd:emailcode:*', 'csd:export:*', 'csd:dav_auth:*', 'csd:q:*', 'csd:sched:*'] as $pattern) {
+    foreach (['sec:rl:*', 'csd:emailcode:*', 'csd:export:*', 'csd:dav_auth:*', 'csd:q:*', 'csd:sched:*', 'csd:mon:*', 'csd:dl:lease:*'] as $pattern) {
         foreach ((array)$redis->keys($pattern) as $key) {
             $redis->del((string)$key);
         }

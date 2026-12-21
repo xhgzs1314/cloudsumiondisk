@@ -23,6 +23,10 @@ final class LeaseController
         }
         $params = $request->queryAll();
         $result = DownloadLeaseService::handle($params, $viewerUid);
+        // 分享链接租约校验可能重新打开会话（isLinkUnlocked），响应前释放会话锁
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            Session::writeClose();
+        }
         Response::json($result['json'], $result['status']);
     }
 }

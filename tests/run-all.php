@@ -3,7 +3,7 @@
  * 一键全量回归（P2 A-10）
  * 用法：php tests/run-all.php
  * 内容：全量语法检查 → 静态安全门禁 → PHPUnit(单元+集成) → P0 定向 → 迁移升降级 →
- *      无头 E2E（p0-http / console-auth / ui-audit / p2-e2e）
+ *      无头 E2E（p0-http / console-auth / ui-audit / p2-e2e / p3-e2e / p4-e2e / p4-dptl-e2e / p4-security-retest）
  */
 declare(strict_types=1);
 
@@ -203,6 +203,9 @@ if (is_resource($probe)) {
             runCmd('ui-audit.cjs', ['node', $root . '/tests/e2e/ui-audit.cjs']);
             runCmd('p2-e2e.cjs', ['node', $root . '/tests/e2e/p2-e2e.cjs']);
             runCmd('p3-e2e.cjs', ['node', $root . '/tests/e2e/p3-e2e.cjs']);
+            runCmd('p4-e2e.cjs', ['node', $root . '/tests/e2e/p4-e2e.cjs']);
+            runCmd('p4-dptl-e2e.cjs', ['node', $root . '/tests/e2e/p4-dptl-e2e.cjs']);
+            runCmd('p4-security-retest.cjs', ['node', $root . '/tests/e2e/p4-security-retest.cjs']);
         }
         proc_terminate($server);
         proc_close($server);

@@ -138,4 +138,5 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
         </div>
         <script>
           var _session_token_encdio = <?= json_encode($session_token_enc, JSON_UNESCAPED_SLASHES) ?>;
+          var _csd_uid = <?= json_encode($useridfromphp ?? $uid ?? '', JSON_UNESCAPED_UNICODE) ?>;
         </script>

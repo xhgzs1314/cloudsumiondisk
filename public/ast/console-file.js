@@ -12,52 +12,9 @@ async function handleUpload() {
         return;
     }
 
-    function getiploadingspeeding(fileSize) {
-        if (fileSize < 1024 * 1024) {
-            return 100;
-        } else if (fileSize < 1024 * 1024 * 10) {
-            return 1024;
-        } else if (fileSize < 1024 * 1024 * 100) {
-            return 8192;
-        } else {
-            return 16384;
-        }
-    }
-    function generateUniqueID(file) {
-        const timestamp = Date.now();
-        const randomString = Math.random().toString(36).substring(2, 10);
-        const fileName = file.name;
-        const fileSize = file.size;
-        const fileType = file.type;
-        const uniqueID = `${timestamp}-${fileName}-${fileSize}-${fileType}-${randomString}`;
-        return uniqueID;
-    }
-    function func_feak_loadScript(src) {
-        return new Promise((resolve, reject) => {
-            const script = document.createElement("script");
-            script.src = src;
-            script.id = "layui-script";
-            script.onload = () => resolve();
-            script.onerror = () => reject(new Error(`Failed to load script: ${src}`));
-            document.head.appendChild(script);
-        });
-    }
-    function func_feck_loadcss(src) {
-        return new Promise((resolve, reject) => {
-            const link = document.createElement("link");
-            link.rel = "stylesheet";
-            link.id = "layui-css";
-            link.href = src;
-            link.onload = () => resolve();
-            link.onerror = () => reject(new Error(`Failed to load CSS: ${src}`));
-            document.head.appendChild(link);
-        });
-    }
-    const progressBar = document.getElementById('progressBar');
-    const statusText = document.getElementById('statusText');
+    const uploadButton = document.getElementById('uploadButtons');
     const fileInput = document.getElementById('fileInputElement');
-    let input_pwd = 'null';//document.getElementById('inputs_pwdfile').value;
-    const file = fileInput.files[0];
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
     if (!file) {
         Swal.fire({
             icon: 'error',
@@ -66,106 +23,45 @@ async function handleUpload() {
         });
         return;
     }
-    const totalSize = file.size;
-    if (input_pwd.length > 6) {
+    if (!window.CSDTransfer) {
         Swal.fire({
             icon: 'error',
-            title: 'Oops...',
-            text: 'The password is too long!',
+            title: '上传组件未加载',
+            text: '请刷新页面后重试。',
         });
         return;
     }
-    if (input_pwd === '' || input_pwd === null) {
-        input_pwd = 'null';
-    }
-    const speedInput = getiploadingspeeding(totalSize);
-    const uploadSpeed = parseFloat(speedInput) * 1024;
-    if (!uploadSpeed || uploadSpeed <= 0) {
-        Swal.fire({
-            icon: 'error',
-            title: 'Oops...',
-            text: 'Please enter a valid upload speed!',
+    const progressBar = document.getElementById('progressbar_notok_upload');
+    if (progressBar) progressBar.style.width = '0%';
+    status_doneupload = false;
+    file_id = Date.now() + '-' + file.name;
+    if (uploadButton) uploadButton.disabled = true;
+
+    let result;
+    try {
+        result = await window.CSDTransfer.upload(file, {
+            dic: dic_folder_id,
+            pwd: 'null',
+            progressBar: progressBar
         });
-        return;
-    }
-    let uploadedSize = 0;
-    const chunkSize = Math.min(5 * 1024 * 1024, totalSize);
-    const chunks = Math.ceil(totalSize / chunkSize);
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        const chunkData = e.target.result;
-        if (status_doneupload) {
-            file_id = generateUniqueID(file);
-            status_doneupload = false;
-            document.getElementById('uploadButtons').disabled = true;
-            uploadChunk(chunkData, uploadedSize, totalSize, input_pwd, file_id, dic_folder_id);
-        } else {
-            uploadChunk(chunkData, uploadedSize, totalSize, input_pwd, file_id, dic_folder_id);
-        }
-    };
-    function uploadChunk(chunkData, startByte, totalSize, input_pwds, users_fromadmingetid, dic_folder_id) {
-        const progressBar = document.getElementById('progressbar_notok_upload');
-        progressBar.style.width = `0%`;
-        var userid = sessionStorage.getItem('user');
-        if (userid === null || userid === undefined || userid === '') {
-            userid = 'visitor';
-        }
-        const chunkIndex = Math.floor(startByte / chunkSize) + 1;
-        fetch('/upload/', {
-            method: 'POST',
-            headers: {
-                'Content-Range': `bytes ${startByte}-${startByte + chunkData.byteLength - 1}/${totalSize}`,
-                'Content-Type': 'application/octet-stream; charset=ISO-8859-1',
-                'X-File-Type': encodeURIComponent(file.type),
-                'X-File-Name': encodeURIComponent(file.name),
-                'x-file-token-s': _encok_tokens,
-                'x-file-token-e': userid,
-                'x-file-password': input_pwds,
-                'x-file-chunkindex': chunkIndex,
-                'x-file-totalchunks': chunks,
-                'x-file-uploadid': encodeURIComponent(users_fromadmingetid),
-                'x-file-sizeall': file.size,
-                'x-file-dicid': dic_folder_id
-            },
-            body: chunkData
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    uploadedSize += chunkData.byteLength;
-                    const progress = (uploadedSize / totalSize) * 100;
-                    progressBar.style.width = `${progress}%`;
-                    if (uploadedSize < totalSize) {
-                        setTimeout(() => {
-                            readNextChunk();
-                        }, chunkData.byteLength / uploadSpeed * 1000);
-                    } else {
-                        status_doneupload = true;
-                        document.getElementById('uploadButtons').disabled = false;
-                        Swal.fire('上传完成', '这个文件被成功上传', 'success');
-                        setTimeout(() => {
-                            window.location.reload();
-                        }, 2500);
-                    }
-                } else {
-                    Swal.fire('上传失败', '在上传过程中出了点小插曲呢', 'error');
-                    status_doneupload = true;
-                    document.getElementById('uploadButtons').disabled = false;
-                }
-            })
-            .catch(error => {
-                Swal.fire('Error', 'An error occurred during the upload process.' + error.message, 'error');
-                status_doneupload = true;
-                document.getElementById('uploadButtons').disabled = false;
-            });
+    } catch (error) {
+        result = { success: false, message: error && error.message ? error.message : '上传过程中发生错误' };
     }
 
-    function readNextChunk() {
-        const start = uploadedSize;
-        const end = Math.min(start + chunkSize, totalSize);
-        reader.readAsArrayBuffer(file.slice(start, end));
+    if (result && result.success) {
+        if (progressBar) progressBar.style.width = '100%';
+        status_doneupload = true;
+        if (uploadButton) uploadButton.disabled = false;
+        Swal.fire('上传完成', '这个文件被成功上传', 'success');
+        setTimeout(function () {
+            window.location.reload();
+        }, 2000);
+        return;
     }
-    readNextChunk();
+
+    Swal.fire('上传失败', result && result.message ? result.message : '在上传过程中出了点小插曲呢', 'error');
+    status_doneupload = true;
+    if (uploadButton) uploadButton.disabled = false;
 }
 function bind_2_check_ifnewfileiploadprepare(container) {
     let tooltip = null;
@@ -311,114 +207,47 @@ document.addEventListener('DOMContentLoaded', function () {
             subimt_request(window.location.href, { 'pathid': '@left-back', 'pathname': '@left-back', 'redirect': 'upload.php' });
         });
     }
+    async function startDownload(fileId, filename, sizeBytes, pwd) {
+        const progressBar = document.getElementById(`progressbar_${fileId}`);
+        if (progressBar) progressBar.style.width = '0%';
+        if (window.Qmsg && Qmsg.success) Qmsg.success('下载中...', '请稍等一会...');
+        try {
+            await window.CSDTransfer.download({
+                id: fileId,
+                pwd: pwd,
+                name: filename,
+                size: parseInt(sizeBytes, 10) || 0,
+                progressBar: progressBar
+            });
+            if (progressBar) progressBar.style.width = '100%';
+            Swal.fire('下载完成', '文件已保存', 'success');
+        } catch (error) {
+            Swal.fire('下载失败', error && error.message ? error.message : '下载失败', 'error');
+        }
+    }
     document.querySelectorAll('#download_ico_one_file').forEach(function (btn) {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', function () {
             var fileId = btn.getAttribute('data-fileid');
             var filename = btn.getAttribute('data-name');
             var filesizes_bytes = btn.getAttribute('data-sizes');
-            var pwd = null;
-            const results = await Swal.fire({
-                title: 'AuthCode-Pwd',
-                input: 'select',
-                inputOptions: {
-                    'Verify the extraction code': 'Verify the extraction code',
-                    'No extraction code': 'No extraction code'
-                },
-                showCancelButton: true,
-                inputValidator: (value) => {
-                    return new Promise((resolve) => {
-                        if (value === 'Verify the extraction code') {
-                            Swal.fire({
-                                title: 'Enter AuthCode for PWD',
-                                input: 'text',
-                                inputPlaceholder: 'Enter code',
-                                showCancelButton: true
-                            }).then((result) => {
-                                if (result.isConfirmed && result.value) {
-                                    pwd = result.value;
-                                } else {
-                                    pwd = '';
-                                }
-                                newftch_file_pull(fileId, pwd, filesizes_bytes);
-                            });
-                        } else if (value === 'No extraction code') {
-                            pwd = 'no_pwd';
-                            resolve();
-                        } else {
-                            resolve('You must make a selection!');
-                        }
-                    });
-                }
-            });
-
-            if (!results.isConfirmed) {
+            if (!window.CSDTransfer) {
+                Swal.fire('下载失败', '下载组件未加载，请刷新页面重试', 'error');
                 return;
             }
-
-            if (pwd === null) {
-                return;
-            }
-
-            async function newftch_file_pull(fileId, pwd, filesizes_bytess) {
-                if (pwd === '') {
+            UI.confirm({
+                title: '下载文件',
+                message: filename + '\n该文件需要提取码吗？',
+                confirmText: '无需提取码',
+                cancelText: '输入提取码'
+            }).then(function (noCode) {
+                if (noCode) {
+                    startDownload(fileId, filename, filesizes_bytes, 'no_pwd');
                     return;
                 }
-                Qmsg.success('下载中...', '请稍等一会...');
-                const progressBar = document.getElementById(`progressbar_${fileId}`);
-                progressBar.style.width = '0%';
-                try {
-                    const response = await fetch(`/files/?${fileId}&pwd=${pwd}`);
-                    if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`);
-                    }
-                    const contentLength = parseInt(filesizes_bytess);
-                    let receivedBytes = 0;
-                    if (isNaN(contentLength) || contentLength <= 0) {
-                        throw new Error('The download failed!File size is unknown!');
-                    }
-                    const reader = response.body.getReader();
-                    const stream = new ReadableStream({
-                        start(controller) {
-                            function push() {
-                                reader.read().then(({
-                                    done,
-                                    value
-                                }) => {
-                                    if (done) {
-                                        controller.close();
-                                        return;
-                                    }
-                                    receivedBytes += value.length;
-                                    const progress = (receivedBytes / contentLength) * 100;
-                                    progressBar.style.width = `${progress.toFixed(2)}%`;
-                                    controller.enqueue(value);
-                                    push();
-                                }).catch(err => {
-                                    Swal.fire('Download Failed', err.message, 'error');
-                                    controller.close();
-                                });
-                            }
-                            push();
-                        }
-                    });
-
-                    const newResponse = new Response(stream);
-                    const blob = await newResponse.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    window.URL.revokeObjectURL(url);
-                    progressBar.style.width = '100%';
-                    Swal.fire('下载完成', '文件已保存', 'success');
-                } catch (error) {
-                    Swal.fire('下载失败', error.message, 'error');
-                }
-            }
-            newftch_file_pull(fileId, pwd, filesizes_bytes);
+                UI.prompt({ title: '提取码', placeholder: '请输入提取码' }).then(function (pwd) {
+                    if (pwd) startDownload(fileId, filename, filesizes_bytes, pwd);
+                });
+            });
         });
     });
 

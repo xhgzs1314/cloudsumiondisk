@@ -9,6 +9,7 @@ use App\Services\Payment\EpayCore;
 use App\Support\Crypto;
 use App\Support\Database;
 use App\Support\Logger;
+use App\Support\Metrics;
 use App\Support\Settings;
 use App\Support\Validator;
 
@@ -163,11 +164,12 @@ final class PaymentService
     public static function handleNotify(array $query): array
     {
         $epay = new EpayCore(self::epayConfig());
+        $outTradeNo = (string)($query['out_trade_no'] ?? '');
         if (!$epay->verify($query)) {
-            AuditService::record('payment', 'notify', (string)($query['out_trade_no'] ?? ''), null, 'verify failed');
+            AuditService::record('payment', 'notify', $outTradeNo, null, 'verify failed');
+            Metrics::recordPaymentNotify(false, $outTradeNo, 'verify failed');
             return ['ok' => false, 'msg' => 'verify failed'];
         }
-        $outTradeNo = (string)($query['out_trade_no'] ?? '');
         $tradeStatus = (string)($query['trade_status'] ?? '');
         $money = isset($query['money']) ? (float)$query['money'] : 0.0;
         $param = isset($query['param']) ? urldecode((string)$query['param']) : '';
@@ -175,9 +177,12 @@ final class PaymentService
         $productKey = isset($parts[1]) && $parts[1] !== '' ? (string)$parts[1] : 'vip_month';
         $userParam = isset($parts[0]) ? (string)$parts[0] : '';
         if ($tradeStatus !== 'TRADE_SUCCESS' || $outTradeNo === '') {
+            Metrics::recordPaymentNotify(false, $outTradeNo, 'invalid trade status');
             return ['ok' => false, 'msg' => 'invalid trade status'];
         }
-        return self::fulfill($outTradeNo, $productKey, $userParam, $money);
+        $result = self::fulfill($outTradeNo, $productKey, $userParam, $money);
+        Metrics::recordPaymentNotify((bool)$result['ok'], $outTradeNo, (bool)$result['ok'] ? '' : (string)($result['msg'] ?? ''));
+        return $result;
     }
 
     /**

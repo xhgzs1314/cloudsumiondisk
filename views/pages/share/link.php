@@ -100,7 +100,7 @@ function csd_link_size(mixed $mb): string
             <button class="ui-btn ui-btn--soft" type="button" data-preview-file data-preview-url="/files/preview.php?id=<?= e(rawurlencode((string)$file['enc_id'])) ?>&amp;share=<?= e($token) ?>" data-ext="<?= e($fileExt) ?>" data-name="<?= e($file['names']) ?>">在线预览</button>
           <?php endif; ?>
           <?php if ($canDownload): ?>
-            <a class="ui-btn" href="/shared/<?= e($token) ?>/download">下载文件</a>
+            <a class="ui-btn" href="/shared/<?= e($token) ?>/download" data-lease-download data-lease-share="<?= e($token) ?>" data-lease-name="<?= e($file['names']) ?>">下载文件</a>
           <?php else: ?>
             <span class="ui-badge ui-badge--warning">该分享未开放下载</span>
           <?php endif; ?>
@@ -143,7 +143,7 @@ function csd_link_size(mixed $mb): string
                   <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-preview-file data-preview-url="/files/preview.php?id=<?= e(rawurlencode((string)$item['enc_id'])) ?>&amp;share=<?= e($token) ?>" data-ext="<?= e($ext) ?>" data-name="<?= e($item['names']) ?>">预览</button>
                 <?php endif; ?>
                 <?php if ($canDownload): ?>
-                  <a class="ui-btn ui-btn--sm" href="/shared/<?= e($token) ?>/download?file=<?= e(rawurlencode((string)$item['enc_id'])) ?>">下载</a>
+                  <a class="ui-btn ui-btn--sm" href="/shared/<?= e($token) ?>/download?file=<?= e(rawurlencode((string)$item['enc_id'])) ?>" data-lease-download data-lease-share="<?= e($token) ?>" data-lease-file="<?= e((string)$item['enc_id']) ?>" data-lease-name="<?= e($item['names']) ?>">下载</a>
                 <?php endif; ?>
               </div>
               <span></span>

@@ -138,12 +138,21 @@ LUA;
 
     /**
      * 处理一次租约请求。
-     * @param array<string,mixed> $params query 参数（id/pwd/ticket/offset）
+     *
+     * 支持两种入口：
+     *  - 控制台/分享空间文件：`id=<encId>&pwd=<code>`（首次）→ `ticket=<t>&offset=<n>`（续租）
+     *  - 分享链接（P4）：`share=<token>[&file=<encFileId>]`（首次）→ `ticket=<t>&offset=<n>`（续租）
+     * 非 S3（本地存储）返回 `mode=proxy` 与代理下载地址，由浏览器回退原代理路径。
+     *
+     * @param array<string,mixed> $params query 参数（id/pwd/ticket/offset/share/file）
      * @return array{status:int,json:array<string,mixed>}
      */
     public static function handle(array $params, ?string $viewerUid): array
     {
         $ticket = trim((string)($params['ticket'] ?? ''));
+        $payload = null;
+        $size = 0;
+        $name = '';
         if ($ticket !== '') {
             $payload = self::verifyTicket($ticket);
             if ($payload === null) {
@@ -153,6 +162,12 @@ LUA;
             if ($fileRow === null) {
                 return ['status' => 404, 'json' => ['success' => false, 'message' => 'File not found.']];
             }
+            if (($payload['source'] ?? 'file') === 'share') {
+                $shareError = self::validateShareTicket($payload, $fileRow);
+                if ($shareError !== null) {
+                    return $shareError;
+                }
+            }
             $target = StorageManager::forRecord((string)$fileRow['asets']);
             if (($target['driver'] ?? '') !== 's3') {
                 return ['status' => 409, 'json' => ['success' => false, 'message' => '该文件不在对象存储，请使用代理下载']];
@@ -160,62 +175,125 @@ LUA;
             $size = (int)$payload['size'];
             $name = (string)($payload['name'] ?? $fileRow['names']);
         } else {
-            $encId = trim((string)($params['id'] ?? ($params['file'] ?? '')));
-            if ($encId === '') {
-                return ['status' => 400, 'json' => ['success' => false, 'message' => '缺少文件 id']];
-            }
-            $pwd = (string)($params['pwd'] ?? '');
-            // 本地存储直接回退代理路径（不在这里扣流量，避免二次扣费）
-            $fileId = Crypto::decodeId($encId);
-            $existing = $fileId !== '' ? (new FileRepository())->findById($fileId) : null;
-            if ($existing !== null && !str_starts_with((string)$existing['asets'], 's3::>')) {
-                $url = '/files/?' . rawurlencode($encId) . ($pwd !== '' ? '&pwd=' . rawurlencode($pwd) : '');
-                return ['status' => 200, 'json' => [
-                    'success' => true,
-                    'mode' => 'proxy',
-                    'download_url' => $url,
-                    'message' => '本地存储文件请走代理下载',
-                ]];
-            }
-            $rawQuery = rawurlencode($encId) . ($pwd !== '' ? '&pwd=' . rawurlencode($pwd) : '');
-            $prep = FileService::prepareDownload($rawQuery, $viewerUid);
-            if (!$prep['ok']) {
-                $error = (string)($prep['error'] ?? '下载校验失败');
-                $status = 400;
-                if (str_contains($error, 'PASSWORD')) {
-                    $status = 403;
-                } elseif (str_contains($error, 'not found') || str_contains($error, 'File not found')) {
-                    $status = 404;
-                } elseif (str_contains($error, 'speed limit')) {
-                    $status = 429;
+            $shareToken = trim((string)($params['share'] ?? ''));
+            $shareFile = trim((string)($params['file'] ?? ''));
+            if ($shareToken !== '') {
+                $resolved = ShareService::resolveLink($shareToken);
+                if (($resolved['state'] ?? 'missing') !== 'active') {
+                    $message = match ((string)($resolved['state'] ?? 'missing')) {
+                        'expired' => '分享链接已过期',
+                        'revoked' => '分享链接已撤销',
+                        'invalid' => '分享资源已失效',
+                        default => '分享链接不存在',
+                    };
+                    return ['status' => 404, 'json' => ['success' => false, 'message' => $message]];
                 }
-                return ['status' => $status, 'json' => ['success' => false, 'message' => $error]];
+                $row = $resolved['row'];
+                if (ShareService::linkRequiresPassword($row) && !ShareService::isLinkUnlocked($shareToken, $row)) {
+                    return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享需要访问密码，请先输入密码。']];
+                }
+                if (strtolower((string)($row['permission'] ?? 'view')) !== 'download') {
+                    return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享仅允许在线查看，未开放下载。']];
+                }
+                $file = null;
+                if ((string)$row['resource_type'] === 'file' && isset($resolved['file'])) {
+                    $file = $resolved['file'];
+                } elseif ($shareFile !== '') {
+                    $rawFileId = Crypto::decodeId($shareFile);
+                    if ($rawFileId !== '') {
+                        $file = (new FileRepository())->findOwned((string)$row['user_id'], $rawFileId);
+                    }
+                }
+                if ($file === null) {
+                    return ['status' => 404, 'json' => ['success' => false, 'message' => '文件不存在或已删除。']];
+                }
+                if (!ShareService::linkAllowsFile($row, $file)) {
+                    return ['status' => 403, 'json' => ['success' => false, 'message' => '文件不在该分享范围内。']];
+                }
+                $fallbackUrl = '/shared/' . rawurlencode($shareToken) . '/download';
+                if ((string)$row['resource_type'] !== 'file' && $shareFile !== '') {
+                    $fallbackUrl .= '?file=' . rawurlencode($shareFile);
+                }
+                $target = StorageManager::forRecord((string)$file['asets']);
+                if (($target['driver'] ?? '') !== 's3') {
+                    return ['status' => 200, 'json' => [
+                        'success' => true,
+                        'mode' => 'proxy',
+                        'download_url' => $fallbackUrl,
+                        'message' => '本地存储文件请走代理下载',
+                    ]];
+                }
+                $prep = FileService::prepareLinkDownload($row, $file, $viewerUid);
+                if (!$prep['ok']) {
+                    return self::prepErrorResponse((int)($prep['status'] ?? 400), (string)($prep['error'] ?? '下载校验失败'));
+                }
+                $size = (int)$prep['size'];
+                $name = (string)$prep['name'];
+                $payload = [
+                    'v' => 2,
+                    'source' => 'share',
+                    'share_token' => $shareToken,
+                    'share_file' => $shareFile,
+                    'jti' => bin2hex(random_bytes(8)),
+                    'file_id' => (string)$file['id'],
+                    'uid' => $viewerUid ?? '',
+                    'name' => $name,
+                    'size' => $size,
+                    'speed' => max(1024, (int)$prep['speed']),
+                    'flag' => (int)($prep['speed_flag'] ?? -1),
+                    'exp' => time() + self::TICKET_TTL,
+                ];
+                $ticket = self::issueTicket($payload);
+            } else {
+                $encId = trim((string)($params['id'] ?? ($params['file'] ?? '')));
+                if ($encId === '') {
+                    return ['status' => 400, 'json' => ['success' => false, 'message' => '缺少文件 id']];
+                }
+                $pwd = (string)($params['pwd'] ?? '');
+                // 本地存储直接回退代理路径（不在这里扣流量，避免二次扣费）
+                $fileId = Crypto::decodeId($encId);
+                $existing = $fileId !== '' ? (new FileRepository())->findById($fileId) : null;
+                if ($existing !== null && !str_starts_with((string)$existing['asets'], 's3::>')) {
+                    $url = '/files/?' . rawurlencode($encId) . ($pwd !== '' ? '&pwd=' . rawurlencode($pwd) : '');
+                    return ['status' => 200, 'json' => [
+                        'success' => true,
+                        'mode' => 'proxy',
+                        'download_url' => $url,
+                        'message' => '本地存储文件请走代理下载',
+                    ]];
+                }
+                $rawQuery = rawurlencode($encId) . ($pwd !== '' ? '&pwd=' . rawurlencode($pwd) : '');
+                $prep = FileService::prepareDownload($rawQuery, $viewerUid);
+                if (!$prep['ok']) {
+                    return self::prepErrorResponse(400, (string)($prep['error'] ?? '下载校验失败'));
+                }
+                $target = $prep['target'];
+                if (($target['driver'] ?? '') !== 's3') {
+                    $url = '/files/?' . rawurlencode($encId) . ($pwd !== '' ? '&pwd=' . rawurlencode($pwd) : '');
+                    return ['status' => 200, 'json' => [
+                        'success' => true,
+                        'mode' => 'proxy',
+                        'download_url' => $url,
+                        'message' => '本地存储文件请走代理下载',
+                    ]];
+                }
+                $fileRow = $prep['file'];
+                $size = (int)$prep['size'];
+                $name = (string)$prep['name'];
+                $payload = [
+                    'v' => 2,
+                    'source' => 'file',
+                    'jti' => bin2hex(random_bytes(8)),
+                    'file_id' => (string)$fileRow['id'],
+                    'uid' => $viewerUid ?? '',
+                    'name' => $name,
+                    'size' => $size,
+                    'speed' => max(1024, (int)$prep['speed']),
+                    'flag' => (int)($prep['speed_flag'] ?? -1),
+                    'exp' => time() + self::TICKET_TTL,
+                ];
+                $ticket = self::issueTicket($payload);
             }
-            $target = $prep['target'];
-            if (($target['driver'] ?? '') !== 's3') {
-                $url = '/files/?' . rawurlencode($encId) . ($pwd !== '' ? '&pwd=' . rawurlencode($pwd) : '');
-                return ['status' => 200, 'json' => [
-                    'success' => true,
-                    'mode' => 'proxy',
-                    'download_url' => $url,
-                    'message' => '本地存储文件请走代理下载',
-                ]];
-            }
-            $fileRow = $prep['file'];
-            $size = (int)$prep['size'];
-            $name = (string)$prep['name'];
-            $payload = [
-                'v' => 1,
-                'jti' => bin2hex(random_bytes(8)),
-                'file_id' => (string)$fileRow['id'],
-                'uid' => $viewerUid ?? '',
-                'name' => $name,
-                'size' => $size,
-                'speed' => max(1024, (int)$prep['speed']),
-                'flag' => (int)($prep['speed_flag'] ?? -1),
-                'exp' => time() + self::TICKET_TTL,
-            ];
-            $ticket = self::issueTicket($payload);
         }
 
         $offset = (int)($params['offset'] ?? 0);
@@ -238,6 +316,7 @@ LUA;
         if ($offset >= $size) {
             return ['status' => 200, 'json' => $base];
         }
+        $payload = is_array($payload) ? $payload : [];
         $unlimited = ((int)($payload['flag'] ?? -1) === 0);
         $limit = max(1024, (int)($payload['speed'] ?? 1024));
         $remaining = $size - $offset;
@@ -250,7 +329,7 @@ LUA;
             $desired = min($remaining, $burst);
             // 每次至少发放约 1 秒速率对应的字节（上限 burst），降低慢速档位下的控制面请求数
             $minGrant = min($desired, max(16384, (int)ceil($limit)));
-            $bucketKey = 'csd:dl:lease:' . (string)$payload['jti'];
+            $bucketKey = 'csd:dl:lease:' . (string)($payload['jti'] ?? '');
             $consumed = self::consumeTokens(
                 $bucketKey,
                 $limit,
@@ -288,5 +367,51 @@ LUA;
         ]];
         $base['eof'] = ($end + 1) >= $size;
         return ['status' => 200, 'json' => $base];
+    }
+
+    /**
+     * 续租分享链接票据时重新校验链接状态/密码/权限/文件范围，撤销或过期后立即失效。
+     * @param array<string,mixed> $payload
+     * @param array<string,mixed> $fileRow
+     * @return array{status:int,json:array<string,mixed>}|null 返回 null 表示校验通过
+     */
+    private static function validateShareTicket(array $payload, array $fileRow): ?array
+    {
+        $shareToken = (string)($payload['share_token'] ?? '');
+        $resolved = ShareService::resolveLink($shareToken);
+        if (($resolved['state'] ?? 'missing') !== 'active') {
+            return ['status' => 403, 'json' => ['success' => false, 'message' => '分享链接已失效']];
+        }
+        $row = $resolved['row'];
+        if (ShareService::linkRequiresPassword($row) && !ShareService::isLinkUnlocked($shareToken, $row)) {
+            return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享需要访问密码，请先输入密码。']];
+        }
+        if (strtolower((string)($row['permission'] ?? 'view')) !== 'download') {
+            return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享仅允许在线查看，未开放下载。']];
+        }
+        if (!ShareService::linkAllowsFile($row, $fileRow)) {
+            return ['status' => 403, 'json' => ['success' => false, 'message' => '文件不在该分享范围内。']];
+        }
+        return null;
+    }
+
+    /**
+     * 预检失败映射为 HTTP 状态：密码 403、不存在 404、限速/额度 429，其余 400。
+     * @return array{status:int,json:array<string,mixed>}
+     */
+    private static function prepErrorResponse(int $preferredStatus, string $error): array
+    {
+        $status = $preferredStatus;
+        if (str_contains($error, 'PASSWORD') || str_contains($error, '未开放下载') || str_contains($error, '不允许访问')) {
+            $status = 403;
+        } elseif (str_contains($error, 'not found') || str_contains($error, 'File not found') || str_contains($error, '不存在')) {
+            $status = 404;
+        } elseif (str_contains($error, 'speed limit') || str_contains($error, 'limit')) {
+            $status = 429;
+        }
+        if ($status < 400) {
+            $status = 400;
+        }
+        return ['status' => $status, 'json' => ['success' => false, 'message' => $error]];
     }
 }

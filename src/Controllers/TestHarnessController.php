@@ -54,7 +54,7 @@ final class TestHarnessController
     {
         $this->guard();
         $page = preg_replace('/[^a-z]/', '', (string)$request->query('page', 'index'));
-        $allowed = ['index', 'pzsetting', 'file', 'alluser', 'cdk', 'pay', 'gapwp', 'cdxl'];
+        $allowed = ['index', 'pzsetting', 'file', 'alluser', 'cdk', 'pay', 'gapwp', 'cdxl', 'monitor'];
         if (!in_array($page, $allowed, true)) {
             $page = 'index';
         }

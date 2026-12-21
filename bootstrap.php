@@ -50,3 +50,4 @@ if (is_file(CSD_ROOT . '/vendor/autoload.php')) {
 require_once CSD_ROOT . '/src/helpers.php';
 
 \App\Support\ErrorHandler::register();
+\App\Support\Metrics::boot();

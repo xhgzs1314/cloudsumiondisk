@@ -35,38 +35,22 @@
     var setWidth = function (pct) { if (bar) bar.style.width = pct + '%'; };
     setWidth(0);
     UI.toast('开始下载：' + filename, 'info');
-    fetch('/files/?' + encodeURIComponent(fileId) + '&pwd=' + encodeURIComponent(pwd))
-      .then(function (response) {
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        var total = parseInt(sizeBytes, 10) || parseInt(response.headers.get('content-length'), 10);
-        if (!total || total <= 0) throw new Error('文件大小未知，无法下载');
-        var reader = response.body.getReader();
-        var chunks = [];
-        var received = 0;
-        function push() {
-          return reader.read().then(function (result) {
-            if (result.done) return;
-            chunks.push(result.value);
-            received += result.value.length;
-            setWidth((received / total * 100).toFixed(2));
-            return push();
-          });
-        }
-        return push().then(function () { return new Blob(chunks, { type: response.headers.get('content-type') || 'application/octet-stream' }); });
-      })
-      .then(function (blob) {
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        setWidth(100);
-        UI.toast('下载完成', 'success');
-      })
-      .catch(function (error) { UI.toast(error.message || '下载失败', 'error'); });
+    if (!window.CSDTransfer) {
+      UI.toast('下载组件未加载，请刷新页面重试', 'error');
+      return;
+    }
+    window.CSDTransfer.download({
+      id: fileId,
+      pwd: pwd,
+      name: filename,
+      size: parseInt(sizeBytes, 10) || 0,
+      progressBar: bar
+    }).then(function () {
+      setWidth(100);
+      UI.toast('下载完成', 'success');
+    }).catch(function (error) {
+      UI.toast(error && error.message ? error.message : '下载失败', 'error');
+    });
   }
 
   function initDownloads() {

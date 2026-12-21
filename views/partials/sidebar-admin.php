@@ -13,6 +13,7 @@
               <li class="nav-item"><a href="cdk.php?s=allcdk"><span class="micro-label" style="color:var(--accent)">05</span>兑换码</a></li>
               <li class="nav-item"><a href="pay.php?s=order"><span class="micro-label" style="color:var(--accent)">06</span>支付订单</a></li>
               <li class="nav-item"><a href="audit.php"><span class="micro-label" style="color:var(--accent)">07</span>审计日志</a></li>
+              <li class="nav-item"><a href="monitor.php"><span class="micro-label" style="color:var(--accent)">08</span>运行监控</a></li>
             </ul>
           </nav>
           <div class="sidebar-footer">© 2026 CLOUDSUMION ARCHIVE</div>

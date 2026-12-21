@@ -102,7 +102,7 @@ final class ShareController extends Controller
             return;
         }
         $this->view('share/list', array_merge($baseView, [
-            'pageScripts' => ['/ast/godi.js', '/ast/ui/preview.js'],
+            'pageScripts' => ['/ast/ui/transfer.js', '/ast/godi.js', '/ast/ui/preview.js'],
         ]), 'public');
     }
 
@@ -129,7 +129,7 @@ final class ShareController extends Controller
             'token' => $token,
             'error' => '',
             'requires_password' => false,
-            'pageScripts' => ['/ast/ui/preview.js'],
+            'pageScripts' => ['/ast/ui/transfer.js', '/ast/ui/preview.js'],
         ];
         if ($state !== 'active') {
             $message = match ($state) {

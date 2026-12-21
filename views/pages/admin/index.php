@@ -24,6 +24,7 @@
       <a class="entry dossier" data-index="04" href="cdk.php?s=allcdk"><h3>兑换码</h3><p>生成与核销记录。</p></a>
       <a class="entry dossier" data-index="05" href="pay.php?s=order"><h3>支付订单</h3><p>订单与支付通道配置。</p></a>
       <a class="entry dossier" data-index="06" href="cdxl.php"><h3>个人信息</h3><p>馆长署名与联系方式。</p></a>
+      <a class="entry dossier" data-index="07" href="monitor.php"><h3>运行监控</h3><p>PHP 错误、5xx、队列积压与支付通知失败告警。</p></a>
     </div>
   </section>
   <section class="dossier">

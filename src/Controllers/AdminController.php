@@ -15,6 +15,7 @@ use App\Repositories\UserRepository;
 use App\Services\AuditService;
 use App\Services\AuthService;
 use App\Services\FileService;
+use App\Services\MonitorService;
 use App\Services\PaymentService;
 use App\Services\ProfileService;
 use App\Services\SettingsService;
@@ -188,6 +189,35 @@ final class AdminController extends Controller
             'filters' => $filters,
             'rows' => $rows,
             'total' => $total,
+            'pageScripts' => [],
+            'bodyClass' => '',
+        ], 'admin');
+    }
+
+    /**
+     * 运行监控页（Q-04）：错误率/5xx/队列积压/支付通知失败与告警阈值；?format=json 供外部探活。
+     */
+    public function monitor(Request $request): void
+    {
+        $rawWindow = (int)$request->query('window', 0);
+        $allowedWindows = [5, 15, 60, 360];
+        $window = in_array($rawWindow, $allowedWindows, true) ? $rawWindow : null;
+        $snapshot = MonitorService::snapshot($window);
+        $thresholds = MonitorService::thresholds();
+        if ((string)$request->query('format', '') === 'json') {
+            Response::json([
+                'ok' => empty($snapshot['alerts']),
+                'checked_at' => date('c'),
+                'snapshot' => $snapshot,
+                'thresholds' => $thresholds,
+            ]);
+        }
+        $this->view('admin/monitor', [
+            'pageTitle' => '运行监控 · 云岚档案局',
+            'adminName' => $this->adminName(),
+            'snapshot' => $snapshot,
+            'thresholds' => $thresholds,
+            'windowOptions' => $allowedWindows,
             'pageScripts' => [],
             'bodyClass' => '',
         ], 'admin');

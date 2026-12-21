@@ -44,7 +44,8 @@ const PAGES = [
   { name: 'admin-cdk', path: '/tests/e2e/admin-preview.php?page=cdk&s=allcdk', gateCookie: false },
   { name: 'admin-pay', path: '/tests/e2e/admin-preview.php?page=pay&s=order', gateCookie: false },
   { name: 'admin-password', path: '/tests/e2e/admin-preview.php?page=gapwp', gateCookie: false },
-  { name: 'admin-profile', path: '/tests/e2e/admin-preview.php?page=cdxl', gateCookie: false }
+  { name: 'admin-profile', path: '/tests/e2e/admin-preview.php?page=cdxl', gateCookie: false },
+  { name: 'admin-monitor', path: '/tests/e2e/admin-preview.php?page=monitor', gateCookie: false }
 ];
 
 const AUDIT = () => {

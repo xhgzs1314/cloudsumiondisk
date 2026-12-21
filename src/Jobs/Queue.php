@@ -123,6 +123,7 @@ final class Queue
             $this->saveJob($job);
             $redis->lPush($this->prefix . 'dead', (string)$job['id']);
             $redis->hIncrBy($this->prefix . 'stats', 'failed', 1);
+            \App\Support\Metrics::recordQueueDead((string)($job['class'] ?? ''), (string)$job['id'], $error);
             return false;
         }
         $backoff = min(3600, (int)pow(2, $job['attempts']) * 10);

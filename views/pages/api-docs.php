@@ -125,7 +125,7 @@
         </div>
         <div>
           <h3 style="font-size:16px">直传上传 <code>POST /upload/init</code> + <code>POST /upload/complete</code></h3>
-          <p class="ui-muted ui-text-sm">数据面绕过 PHP：控制面只做鉴权/配额预占/签名，客户端直传 S3 分片（5 MB/片，≤100 MB，最多 20 片）。目标为本地存储时返回 <code>mode=proxy</code>，回退代理分片上传。</p>
+          <p class="ui-muted ui-text-sm">数据面绕过 PHP：控制面只做鉴权/配额预占/签名，客户端直传 S3 分片（5 MB/片，≤100 MB，最多 20 片）。浏览器控制台上传页已默认走此路径（并发 3 片、进度聚合、失败自动 abort）；目标为本地存储时返回 <code>mode=proxy</code>，前端自动回退代理分片上传。</p>
           <ul class="announcement-list">
             <li><code>init</code> JSON：<code>{name,size,type,pwd,dic}</code>，鉴权头同 <code>/upload/</code>；返回 <code>upload_id</code> 与每片 <code>url</code>（预签名 PUT，1 小时有效）</li>
             <li>客户端并发 PUT 各 <code>url</code>（请求体为该片字节，建议 <code>Content-Type: application/octet-stream</code>），无需携带 token</li>
@@ -137,12 +137,13 @@
       <div class="ui-grid ui-grid--2" style="margin-top:var(--space-5)">
         <div>
           <h3 style="font-size:16px">下载分片租约 <code>GET /files/lease.php</code></h3>
-          <p class="ui-muted ui-text-sm">用于 S3 对象的高并发/大文件下载：PHP 只发短时 Range 绑定预签名 URL 与令牌桶等待时间，字节由 S3 直出，不占用 PHP 工作进程等待限速。</p>
+          <p class="ui-muted ui-text-sm">用于 S3 对象的高并发/大文件下载：PHP 只发短时 Range 绑定预签名 URL 与令牌桶等待时间，字节由 S3 直出，不占用 PHP 工作进程等待限速。浏览器控制台下载、分享空间下载与分享链接下载均已接入此路径（本地存储自动回退代理）。</p>
           <ul class="announcement-list">
-            <li>首次：<code>id=&lt;加密文件ID&gt;&amp;pwd=&lt;提取码&gt;</code>（复用 <code>/files/</code> 的提取码/访客次数/流量计费校验）；返回 <code>ticket</code></li>
+            <li>首次（控制台/分享空间文件）：<code>id=&lt;加密文件ID&gt;&amp;pwd=&lt;提取码&gt;</code>（复用 <code>/files/</code> 的提取码/访客次数/流量计费校验）；返回 <code>ticket</code></li>
+            <li>首次（分享链接）：<code>share=&lt;链接token&gt;</code>（目录链接再传 <code>file=&lt;加密文件ID&gt;</code>），校验有效期/撤销/访问密码/下载权限/文件范围；续租时服务端重新校验链接状态</li>
             <li>续租：<code>ticket=&lt;票据&gt;&amp;offset=&lt;下一字节偏移&gt;</code>；返回 <code>leases[{offset,end,bytes,range,url,expires_at}]</code> 与 <code>wait_ms</code>、<code>eof</code></li>
             <li>客户端对 <code>url</code> 发起 GET 并携带完全一致的 <code>Range: &lt;range&gt;</code> 头（该头纳入 SigV4 签名，省略或扩大返回 403），下载完成再以 <code>end+1</code> 为 offset 续租</li>
-            <li>返回 <code>wait_ms&gt;0</code> 时按建议等待后再申请（令牌桶节流）；<code>mode=proxy</code> 时改用 <code>/files/</code> 代理下载（本地存储文件）</li>
+            <li>返回 <code>wait_ms&gt;0</code> 时按建议等待后再申请（令牌桶节流）；<code>mode=proxy</code> 时改用对应代理下载地址（本地存储文件）</li>
           </ul>
         </div>
         <div>
@@ -251,7 +252,10 @@ POST /upload/complete
 # 租约下载：拿到 leases[0].range 后直连 S3
 GET /files/lease.php?id=ENC_ID&amp;pwd=
 GET leases[0].url  (Header: Range: bytes=0-1048575)
-GET /files/lease.php?ticket=TICKET&amp;offset=1048576</code></pre>
+GET /files/lease.php?ticket=TICKET&amp;offset=1048576
+
+# 分享链接租约（目录链接再加 &amp;file=ENC_FILE_ID）
+GET /files/lease.php?share=TOKEN&amp;offset=0</code></pre>
         </div>
       </div>
     </section>

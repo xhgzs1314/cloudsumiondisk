@@ -34,10 +34,6 @@ final class MailService
             || !RateLimiter::allow('mail_to', $to, 5, 3600)) {
             return ['code' => 429, 'message' => 'too many requests'];
         }
-        $root = CSD_ROOT . '/';
-        require_once $root . 'phpmailer/src/Exception.php';
-        require_once $root . 'phpmailer/src/PHPMailer.php';
-        require_once $root . 'phpmailer/src/SMTP.php';
         try {
             $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
             $mail->CharSet = 'UTF-8';
@@ -83,10 +79,6 @@ final class MailService
         if (trim((string)($settings['smtp_host'] ?? '')) === '') {
             return ['ok' => false, 'message' => '邮件服务未配置，请联系管理员'];
         }
-        $root = CSD_ROOT . '/';
-        require_once $root . 'phpmailer/src/Exception.php';
-        require_once $root . 'phpmailer/src/PHPMailer.php';
-        require_once $root . 'phpmailer/src/SMTP.php';
         try {
             $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
             $mail->CharSet = 'UTF-8';

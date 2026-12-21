@@ -146,6 +146,7 @@ final class Routes
             'index.php' => 'index', 'pzsetting.php' => 'pzsetting', 'file.php' => 'file',
             'alluser.php' => 'alluser', 'cdk.php' => 'cdk', 'pay.php' => 'pay',
             'gapwp.php' => 'gapwp', 'cdxl.php' => 'cdxl', 'audit.php' => 'audit',
+            'monitor.php' => 'monitor',
         ];
         foreach ($adminPages as $file => $method) {
             $r[] = ['methods' => ['GET'], 'path' => '/admin/' . $file, 'handler' => [AdminController::class, $method], 'middleware' => ['admin']];

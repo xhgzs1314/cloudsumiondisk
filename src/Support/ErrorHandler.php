@@ -23,6 +23,7 @@ final class ErrorHandler
             return false;
         }
         Logger::warning($errstr, ['errno' => $errno, 'file' => $errfile, 'line' => $errline]);
+        Metrics::recordPhpEvent('warning');
         // 不在页面泄露；仍让 PHP 内部逻辑继续（除非调用方显式检查）
         return true;
     }
@@ -39,6 +40,9 @@ final class ErrorHandler
             'line' => $e->getLine(),
             'status' => $status,
         ]);
+        if ($status >= 500) {
+            Metrics::recordPhpEvent('fatal');
+        }
         if (PHP_SAPI === 'cli') {
             fwrite(STDERR, '[' . get_class($e) . '] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL);
             exit(1);
@@ -83,6 +87,7 @@ final class ErrorHandler
             return;
         }
         Logger::error('Fatal: ' . $err['message'], ['file' => $err['file'], 'line' => $err['line']]);
+        Metrics::recordPhpEvent('fatal');
         if (PHP_SAPI !== 'cli' && !headers_sent() && http_response_code() < 400) {
             self::renderHttpError(500, null, true);
         }
