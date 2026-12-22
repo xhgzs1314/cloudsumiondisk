@@ -21,7 +21,7 @@ final class MainController extends Controller
 
     public function renderHall(): never
     {
-        $fileRows = (new FileRepository())->listRecent(200);
+        $fileRows = (new FileRepository())->listPublicRecent(200);
         $dirRows = (new DirectoryRepository())->listRecent(20);
         $usedMb = 0.0;
         foreach ($fileRows as $f) {

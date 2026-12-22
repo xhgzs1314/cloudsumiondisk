@@ -12,7 +12,7 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
           <div class="ui-row">
             <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="newfolder-backage">新建卷宗</button>
             <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="fileInput">选择文件</button>
-            <button class="ui-btn ui-btn--sm" type="button" id="uploadButtons">归档文件</button>
+            <button class="ui-btn ui-btn--sm" type="button" id="uploadButtons">上传任务</button>
           </div>
         </div>
         <input type="file" id="fileInputElement" hidden multiple aria-label="选择要归档的文件">
@@ -62,6 +62,7 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
               <div class="ui-field"><label class="ui-field__label" for="filenamenew">新名称</label><input class="ui-field__control" type="text" id="filenamenew" placeholder="请输入档案名称"></div>
               <div class="ui-field"><label class="ui-field__label" for="filepwdnew">提取码</label><input class="ui-field__control" type="text" id="filepwdnew" placeholder="留空表示不设提取码"></div>
               <div class="ui-field"><label class="ui-field__label" for="filetags">标签</label><input class="ui-field__control" type="text" id="filetags" placeholder="逗号分隔，最多 10 个，如：年度,合同,待归档"></div>
+              <label class="ui-check"><input type="checkbox" id="filehideinspace"><span>取消在公告空间展示</span></label>
             </div>
             <div class="ui-modal__actions">
               <button class="ui-btn ui-btn--ghost" type="button" id="pop2_updatename_folder_falsebtn">关闭</button>
@@ -99,7 +100,7 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
             <div class="file-item">
               <div class="file-entry-main">
                 <input type="checkbox" class="p3-select" data-kind="file" data-id="<?= e($file['enc_id']) ?>" data-name="<?= e($file['names']) ?>" aria-label="选择文件 <?= e($file['names']) ?>">
-                <div draggable="true" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>" data-tags="<?= e($file['tags'] ?? '') ?>" class="file-name-container p3-file-name" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+                <div draggable="true" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>" data-tags="<?= e($file['tags'] ?? '') ?>" data-hide-in-space="<?= (int)($file['hide_in_space'] ?? 0) ?>" class="file-name-container p3-file-name" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
                   <span class="file-mark file-mark--archive" aria-hidden="true">DOC</span>
                   <span class="p3-file-text">
                     <span class="file-name ui-truncate"><?= e(mb_substr($file['names'], 0, 40, 'UTF-8')) ?></span>

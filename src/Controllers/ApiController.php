@@ -98,12 +98,14 @@ final class ApiController
     {
         [$data, $uid] = $this->authBody($request);
         $tags = array_key_exists('tags', $data) ? (string)$data['tags'] : null;
+        $hideInSpace = array_key_exists('hide_in_space', $data) ? (((string)$data['hide_in_space'] === '1' || $data['hide_in_space'] === 1 || $data['hide_in_space'] === true) ? 1 : 0) : null;
         $result = FileService::updateFileMeta(
             $uid,
             (string)($data['fileid'] ?? ''),
             (string)($data['newname'] ?? ''),
             (string)($data['newpwd'] ?? ''),
-            $tags
+            $tags,
+            $hideInSpace
         );
         Response::json($result);
     }

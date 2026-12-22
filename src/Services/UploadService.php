@@ -181,6 +181,7 @@ final class UploadService
                             'total' => $totalSize,
                             'mode' => 'proxy',
                             'part_size' => self::DIRECT_PART_SIZE,
+                            'hide_in_space' => (string)($headers['x-file-hide-in-space'] ?? '0'),
                         ]);
                         if (!$created['ok']) {
                             return ['success' => false, 'message' => (string)$created['message']];
@@ -318,6 +319,7 @@ final class UploadService
             'multipart_id' => $multipartId,
             'mode' => $mode,
             'part_size' => (int)($args['part_size'] ?? self::DIRECT_PART_SIZE),
+            'hide_in_space' => ((string)($args['hide_in_space'] ?? '0')) === '1' ? 1 : 0,
             'state' => 'active',
             'parts' => [],
             'created_at' => time(),
@@ -386,6 +388,7 @@ final class UploadService
             'total' => $totalSize,
             'mode' => 'direct',
             'part_size' => self::DIRECT_PART_SIZE,
+            'hide_in_space' => (string)($payload['hide_in_space'] ?? '0'),
         ]);
         if (!$created['ok']) {
             $out = ['success' => false, 'message' => (string)$created['message']];
@@ -641,6 +644,7 @@ final class UploadService
                     'numd' => $numd,
                     'isdic' => $session['dic'] ?? '/',
                     'sizes' => $sizeMb,
+                    'hide_in_space' => (int)($session['hide_in_space'] ?? 0),
                 ]);
                 if ($uid !== 'visitor') {
                     (new UserRepository())->addCapacityUsed($uid, $sizeGb);

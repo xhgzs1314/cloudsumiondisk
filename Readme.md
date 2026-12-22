@@ -38,8 +38,7 @@
 public/
   index.php                 唯一 Web 入口（public/ 下唯一 PHP）
   .htaccess                 静态资源/单入口重写（推荐直接把站点 root 指向 public）
-  ast/                      业务 CSS/JS 与保留的静态库（jquery 3.3.1、fontawesome、sweetalert2.all.js、message.min.js、preview/console/transfer 脚本、语言字典）
-  yhxplus/                  登录页人机验证游戏所需资源（authgame + enviroment/{phaser,mathjs,sweetalert}）
+  ast/                      业务 CSS/JS 与保留的静态库（jquery 3.3.1、fontawesome、sweetalert2.all.js、message.min.js、preview/console/transfer 脚本、silent-auth.js 静默验证、语言字典）
 bootstrap.php               自动加载（App\ PSR-4 + vendor/autoload）、常量、错误处理、监控请求生命周期
 src/
   Http/                     Router、Routes（显式路由表）、Request、Response、Middleware、HttpException
@@ -48,7 +47,7 @@ src/
   Repositories/             PDO 预处理仓储（User/File/Directory/Share/Order/Cdk/Audit/Report）
   Storage/                  StorageInterface、LocalStorage、S3Storage、RangeSignatureV4、StorageManager
   Jobs/                     Redis 队列 Queue、Worker、任务：CleanupUploads/CleanupTempFiles/CleanupTrash/FlushAuditFallback/ReconcileOrders/GenerateThumbnail/BuildZip
-  Support/                  Config/Settings/Database/RedisClient/Logger/ErrorHandler/Session/Csrf/Security/Validator/Password/Challenge/Crypto/RateLimiter/ConfigWriter/View/Metrics
+  Support/                  Config/Settings/Database/RedisClient/Logger/ErrorHandler/Session/Csrf/SilentAuth/Security/Validator/Password/Challenge/Crypto/RateLimiter/ConfigWriter/View/Metrics
 views/
   layouts/                  public / app（控制台）/ admin 三套布局
   partials/                 header/footer/sidebar-console/sidebar-admin/empty/loading/toast
@@ -119,7 +118,7 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 1. 配置 Web 根：
 
-   - **Apache**：`DocumentRoot /path/to/clousuimonisk/public`，启用 `mod_rewrite`；或沿用根目录 `.htaccess`（把 `/ast`、`/yhxplus` 转发到 `public/`，其余请求交给 `public/index.php`）。
+   - **Apache**：`DocumentRoot /path/to/clousuimonisk/public`，启用 `mod_rewrite`；或沿用根目录 `.htaccess`（把 `/ast` 转发到 `public/ast/`，其余请求交给 `public/index.php`）。
    - **Nginx**：`root /path/to/clousuimonisk/public;`，`try_files $uri $uri/ /index.php?$query_string;`，所有 `.php` 交给 `public/index.php`；配置示例见仓库 `nginx.htaccess`。
 2. 目录权限：Web 进程对 `storage/`、`private/logs/`、`private/settings.php`、`private/db.php` 可写；`private/` 与 `storage/` 不应被 Web 直接访问。
 3. 安装向导：访问 `/install/` 进入安装页（`views/pages/install`）；`install/call.php` 写入 `private/db.php` 与管理员账号并自动补齐迁移、生成 `install.lock`。安装完成后应删除或重命名 `install/` 入口并保留 `install.lock` 阻断重复安装。

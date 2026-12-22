@@ -33,10 +33,22 @@ final class FileRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
+    /** 公共档案室清单：排除已勾选「取消在公告空间展示」的文件。 */
+    public function listPublicRecent(int $limit = 200): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT `id`,`names`,`pwd`,`froms`,`timei`,`numd`,`sizes`,`asets`,`isdic`,`tags` FROM `files`'
+            . ' WHERE `deleted_at` IS NULL AND `hide_in_space` = 0 ORDER BY `timei` DESC LIMIT ?'
+        );
+        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
     /** @return array<int,array<string,mixed>> */
     public function listByOwnerAndDir(string $uid, string $dir, ?int $limit = null): array
     {
-        $sql = 'SELECT `id`,`names`,`timei`,`sizes`,`asets`,`numd`,`tags` FROM `files` WHERE `froms` = ? AND `isdic` = ? AND `deleted_at` IS NULL ORDER BY `timei` DESC';
+        $sql = 'SELECT `id`,`names`,`timei`,`sizes`,`asets`,`numd`,`tags`,`hide_in_space` FROM `files` WHERE `froms` = ? AND `isdic` = ? AND `deleted_at` IS NULL ORDER BY `timei` DESC';
         if ($limit !== null) {
             $sql .= ' LIMIT ' . (int)$limit;
         }
@@ -113,8 +125,8 @@ final class FileRepository
     public function insert(array $data): void
     {
         $stmt = Database::pdo()->prepare(
-            'INSERT INTO `files` (`id`,`names`,`pwd`,`froms`,`timei`,`asets`,`numd`,`isdic`,`sizes`,`tags`)'
-            . ' VALUES (?,?,?,?,?,?,?,?,?,?)'
+            'INSERT INTO `files` (`id`,`names`,`pwd`,`froms`,`timei`,`asets`,`numd`,`isdic`,`sizes`,`tags`,`hide_in_space`)'
+            . ' VALUES (?,?,?,?,?,?,?,?,?,?,?)'
         );
         $stmt->execute([
             $data['id'],
@@ -127,23 +139,49 @@ final class FileRepository
             $data['isdic'] ?? '/',
             $data['sizes'] ?? 0,
             $data['tags'] ?? '',
+            $data['hide_in_space'] ?? 0,
         ]);
     }
 
-    public function updateMeta(string $uid, string $id, string $name, string $pwd, ?string $tags = null): bool
+    public function updateMeta(string $uid, string $id, string $name, string $pwd, ?string $tags = null, ?int $hideInSpace = null): bool
     {
-        if ($tags === null) {
-            $stmt = Database::pdo()->prepare(
-                'UPDATE `files` SET `names` = ?, `pwd` = ? WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL'
-            );
-            $stmt->execute([$name, $pwd, $id, $uid]);
-        } else {
-            $stmt = Database::pdo()->prepare(
-                'UPDATE `files` SET `names` = ?, `pwd` = ?, `tags` = ? WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL'
-            );
-            $stmt->execute([$name, $pwd, $tags, $id, $uid]);
+        // MySQL 在 UPDATE 值未变化时 rowCount() 为 0，不能据此判定失败；
+        // 先以归属条件确认目标行存在，再执行幂等更新。
+        $owned = Database::pdo()->prepare(
+            'SELECT 1 FROM `files` WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL LIMIT 1'
+        );
+        $owned->execute([$id, $uid]);
+        if (!$owned->fetchColumn()) {
+            return false;
         }
-        return $stmt->rowCount() > 0;
+        $sets = ['`names` = ?', '`pwd` = ?'];
+        $params = [$name, $pwd];
+        if ($tags !== null) {
+            $sets[] = '`tags` = ?';
+            $params[] = $tags;
+        }
+        if ($hideInSpace !== null) {
+            $sets[] = '`hide_in_space` = ?';
+            $params[] = $hideInSpace;
+        }
+        $params[] = $id;
+        $params[] = $uid;
+        $stmt = Database::pdo()->prepare(
+            'UPDATE `files` SET ' . implode(', ', $sets) . ' WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL'
+        );
+        $stmt->execute($params);
+        return true;
+    }
+
+    /** 公开空间清单：排除已勾选「取消在公告空间展示」的文件。 */
+    public function listPublicByOwnerAndDir(string $uid, string $dir): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT `id`,`names`,`timei`,`sizes`,`asets`,`numd`,`tags` FROM `files`'
+            . ' WHERE `froms` = ? AND `isdic` = ? AND `deleted_at` IS NULL AND `hide_in_space` = 0 ORDER BY `timei` DESC'
+        );
+        $stmt->execute([$uid, $dir]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
     public function updateTags(string $uid, string $id, string $tags): bool

@@ -70,7 +70,11 @@ function makeContent(size) {
     await page.setInputFiles('#fileInputElement', { name: fileName, mimeType: 'text/plain', buffer: content });
     const initRespPromise = page.waitForResponse(r => new URL(r.url()).pathname === '/upload/init');
     const uploadRespPromise = page.waitForResponse(r => new URL(r.url()).pathname === '/upload/' && r.request().method() === 'POST', { timeout: 60000 });
-    const [initResp, uploadResp] = await Promise.all([initRespPromise, uploadRespPromise, page.click('#uploadButtons')]).then(r => [r[0], r[1]]);
+    const [initResp, uploadResp] = await Promise.all([initRespPromise, uploadRespPromise]);
+    await page.waitForFunction(() => {
+      const rows = document.querySelectorAll('#upload-float .upload-task');
+      return rows.length > 0 && Array.from(rows).every(r => ['done', 'failed', 'cancelled'].includes(r.getAttribute('data-state')));
+    }, null, { timeout: 60000 });
     const initJson = await initResp.json().catch(() => ({}));
     check('/upload/init 对本地存储返回 mode=proxy 回退指令', initJson.success === false && initJson.mode === 'proxy', JSON.stringify(initJson).slice(0, 160));
     const uploadJson = await uploadResp.json().catch(() => ({}));

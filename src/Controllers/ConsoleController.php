@@ -168,6 +168,7 @@ final class ConsoleController extends Controller
                 '/ast/sweetalert/sweetalert2.all.js',
                 '/ast/message/message.min.js',
                 '/ast/ui/transfer.js',
+                '/ast/ui/upload-queue.js',
                 '/ast/console-file.js',
                 '/ast/ui/preview.js',
                 '/ast/ui/console-p3.js',

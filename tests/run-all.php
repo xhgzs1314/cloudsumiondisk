@@ -149,7 +149,7 @@ foreach ($viewFiles as $file) {
 }
 printRunState('no page-level <style> in views', empty($styleHits), implode(',', $styleHits));
 $publicPhp = scanFiles(['public'], ['php']);
-$publicPhp = array_values(array_filter($publicPhp, static fn ($f) => !str_contains(str_replace('\\', '/', $f), '/public/ast/') && !str_contains(str_replace('\\', '/', $f), '/public/yhxplus/')));
+$publicPhp = array_values(array_filter($publicPhp, static fn ($f) => !str_contains(str_replace('\\', '/', $f), '/public/ast/')));
 printRunState('public/ contains only index.php as PHP entry', count($publicPhp) === 1 && basename($publicPhp[0]) === 'index.php', 'count=' . count($publicPhp));
 
 // ---------- 3. PHPUnit ----------

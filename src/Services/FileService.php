@@ -39,7 +39,7 @@ final class FileService
         return ['folders' => $folders, 'files' => $files];
     }
 
-    public static function updateFileMeta(string $uid, string $encFileId, string $newName, string $newPwd, ?string $tags = null): array
+    public static function updateFileMeta(string $uid, string $encFileId, string $newName, string $newPwd, ?string $tags = null, ?int $hideInSpace = null): array
     {
         $fileId = Crypto::decodeId($encFileId);
         $newName = trim($newName);
@@ -61,9 +61,9 @@ final class FileService
             }
             $normalizedTags = $tagResult['tags'];
         }
-        $ok = (new FileRepository())->updateMeta($uid, $fileId, $newName, $newPwd, $normalizedTags);
+        $ok = (new FileRepository())->updateMeta($uid, $fileId, $newName, $newPwd, $normalizedTags, $hideInSpace);
         if ($ok) {
-            AuditService::record('file_update', 'file', $fileId, $uid, 'name=' . $newName . ($normalizedTags !== null ? ' tags=' . $normalizedTags : ''));
+            AuditService::record('file_update', 'file', $fileId, $uid, 'name=' . $newName . ($normalizedTags !== null ? ' tags=' . $normalizedTags : '') . ($hideInSpace !== null ? ' hide_in_space=' . $hideInSpace : ''));
         }
         return ['success' => $ok, 'message' => $ok ? 'success' : 'error: failed to update'];
     }

@@ -11,6 +11,23 @@
     return input ? input.value : '';
   }
 
+  function silentFields(form) {
+    var out = {};
+    ['sa_token', 'sa_hp', 'sa_dwell', 'sa_act'].forEach(function (name) {
+      var input = form ? form.querySelector('input[name="' + name + '"]') : null;
+      out[name] = input ? input.value : '';
+    });
+    return out;
+  }
+
+  function silentReady(form) {
+    if (!window.SilentAuth || !window.SilentAuth.check(form)) {
+      UI.toast('验证暂不可用，请刷新页面后重试。', 'error');
+      return false;
+    }
+    return true;
+  }
+
   function validateEmail(email) {
     return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(String(email || '').trim());
   }
@@ -172,6 +189,7 @@
       UI.toast('请输入 6 位邮箱验证码', 'error');
       return false;
     }
+    if (!silentReady(form)) return false;
     var payload = {
       account: post_user,
       password: post_pass,
@@ -180,14 +198,9 @@
       token: window.CSD_API_TOKEN,
       csrf_token: csrfFrom(form)
     };
-    if (!window.auth_game || !window.auth_game.auth_new) {
-      UI.toast('验证暂不可用，请稍后重试。', 'error');
-      return false;
-    }
-    window.auth_game.auth_new(1, 1).then(function (result) {
-      if (result) subimt_request('/callreg.php', payload);
-      else UI.toast('人机校验未通过，请重试', 'error');
-    });
+    var silent = silentFields(form);
+    Object.keys(silent).forEach(function (key) { payload[key] = silent[key]; });
+    subimt_request('/callreg.php', payload);
     return true;
   };
 
@@ -208,6 +221,7 @@
       UI.toast('新密码长度需为 6-72 位', 'error');
       return false;
     }
+    if (!silentReady(form)) return false;
     form.submit();
     return true;
   };
@@ -219,21 +233,16 @@
       UI.toast(zh() ? '用户名或密码为空' : 'the username or password is empty', 'error');
       return false;
     }
-    if (!window.auth_game || !window.auth_game.auth_new) {
-      UI.toast('验证暂不可用，请重试。', 'error');
-      return false;
-    }
-    window.auth_game.auth_new(1, 1).then(function (result) {
-      if (result) {
-        subimt_request('/calllog.php', {
-          account2: post_userl,
-          password2: post_passl,
-          token: window.CSD_API_TOKEN
-        });
-      } else {
-        UI.toast('验证未通过，请重试。', 'error');
-      }
-    });
+    var form = document.getElementById('login-form');
+    if (!silentReady(form)) return false;
+    var payload = {
+      account2: post_userl,
+      password2: post_passl,
+      token: window.CSD_API_TOKEN
+    };
+    var silent = silentFields(form);
+    Object.keys(silent).forEach(function (key) { payload[key] = silent[key]; });
+    subimt_request('/calllog.php', payload);
     return true;
   };
 })();

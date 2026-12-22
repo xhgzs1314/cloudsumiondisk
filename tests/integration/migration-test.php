@@ -87,7 +87,7 @@ check('user has status/role/timestamps', !array_diff(['status', 'role', 'passwor
 $orderCols = $pdo->query("SHOW COLUMNS FROM `orders`")->fetchAll(PDO::FETCH_COLUMN);
 check('orders has payment state columns', !array_diff(['amount', 'status', 'idempotency_key', 'paid_at', 'product_key'], $orderCols));
 $fileCols = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
-check('files has soft-delete/tags columns', !array_diff(['deleted_at', 'tags'], $fileCols));
+check('files has soft-delete/tags/space columns', !array_diff(['deleted_at', 'tags', 'hide_in_space'], $fileCols));
 $dicCols = $pdo->query("SHOW COLUMNS FROM `dic`")->fetchAll(PDO::FETCH_COLUMN);
 check('dic has soft-delete/icon columns', !array_diff(['deleted_at', 'icon'], $dicCols));
 $shareCols = $pdo->query("SHOW COLUMNS FROM `shares`")->fetchAll(PDO::FETCH_COLUMN);
@@ -115,6 +115,17 @@ check('existing db re-up 003 exit 0', $code === 0, $out . $err);
 $colsUp003 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
 check('re-up 003 restores files columns', !array_diff(['deleted_at', 'tags'], $colsUp003));
 
+// 2.2 004 展示开关迁移可下可上、不丢行
+[$code, $out, $err] = runMigrate(['down', '004_hide_in_space', '--database=' . $testDb]);
+check('existing db down 004 exit 0', $code === 0, $out . $err);
+$colsDown004 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('down 004 removes files.hide_in_space', !in_array('hide_in_space', $colsDown004, true));
+check('down 004 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+[$code, $out, $err] = runMigrate(['up', '004_hide_in_space', '--database=' . $testDb]);
+check('existing db re-up 004 exit 0', $code === 0, $out . $err);
+$colsUp004 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('re-up 004 restores files.hide_in_space', in_array('hide_in_space', $colsUp004, true));
+
 // 3. 全量回滚 → 重建
 [$code, $out, $err] = runMigrate(['down', 'all', '--database=' . $testDb]);
 check('down all exit 0', $code === 0, $out . $err);
@@ -127,7 +138,7 @@ $tablesFinal = tableNames($pdo, $testDb);
 $missingFinal = array_values(array_diff($expectedTables, $tablesFinal));
 check('re-up restores full schema', empty($missingFinal), 'missing=' . implode(',', $missingFinal));
 [$code, $out, $err] = runMigrate(['status', '--database=' . $testDb]);
-check('status lists 4 applied migrations', $code === 0 && substr_count($out, '[x]') === 4, $out);
+check('status lists 5 applied migrations', $code === 0 && substr_count($out, '[x]') === 5, $out);
 
 // 清理测试库表，保持可重复运行
 dropAllTables($pdo, $testDb);

@@ -199,6 +199,76 @@
     return el;
   }
 
+  /**
+   * 下载悬浮提示：明确告知浏览器后台已开始下载，并给出未开始时的处置指引。
+   * @param {{name?:string,onRetry?:Function}} options
+   */
+  function downloadNotice(options) {
+    var opts = options || {};
+    var el = document.createElement('section');
+    el.className = 'ui-transient';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-label', '下载任务提示');
+    var head = document.createElement('div');
+    head.className = 'ui-transient__head';
+    var label = document.createElement('span');
+    label.className = 'micro-label';
+    label.textContent = 'DOWNLOAD / 取阅';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'ui-icon-btn';
+    close.setAttribute('aria-label', '关闭下载提示');
+    close.textContent = '×';
+    head.appendChild(label);
+    head.appendChild(close);
+    var title = document.createElement('div');
+    title.className = 'ui-transient__title';
+    title.textContent = '浏览器后台已开始下载';
+    var body = document.createElement('div');
+    body.className = 'ui-transient__body';
+    body.textContent = '《' + (opts.name || '文件') + '》已交给浏览器处理，可在下载列表查看进度。';
+    var hint = document.createElement('div');
+    hint.className = 'ui-transient__hint';
+    hint.textContent = '若未见下载，请检查浏览器的「下载被拦截」提示并允许本站下载；若允许了多文件下载仍无反应，可点击下方「重新下载」。';
+    var actions = document.createElement('div');
+    actions.className = 'ui-transient__actions';
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'ui-btn ui-btn--soft ui-btn--sm';
+    retry.textContent = '重新下载';
+    var ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'ui-btn ui-btn--ghost ui-btn--sm';
+    ok.textContent = '知道了';
+    actions.appendChild(retry);
+    actions.appendChild(ok);
+    el.appendChild(head);
+    el.appendChild(title);
+    el.appendChild(body);
+    el.appendChild(hint);
+    el.appendChild(actions);
+    var stack = document.querySelector('.ui-download-notice-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.className = 'ui-download-notice-stack';
+      document.body.appendChild(stack);
+    }
+    stack.appendChild(el);
+    function dismiss() { el.remove(); }
+    close.addEventListener('click', dismiss);
+    ok.addEventListener('click', dismiss);
+    retry.addEventListener('click', function () {
+      dismiss();
+      if (typeof opts.onRetry === 'function') opts.onRetry();
+    });
+    return {
+      element: el,
+      close: dismiss,
+      done: function () { title.textContent = '下载已完成'; body.textContent = '《' + (opts.name || '文件') + '》已保存，请在浏览器下载列表查看。'; },
+      failed: function () { title.textContent = '下载未完成'; body.textContent = '《' + (opts.name || '文件') + '》未能完成，请重新下载。'; }
+    };
+  }
+
   function fieldError(input, message) {
     var field = input.closest('.ui-field');
     if (!field) { if (message) toast(message, 'error'); return; }
@@ -313,6 +383,7 @@
   global.UI = {
     init: init,
     toast: toast,
+    downloadNotice: downloadNotice,
     confirm: confirm,
     prompt: prompt,
     loading: loading,

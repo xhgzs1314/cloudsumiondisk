@@ -34,11 +34,13 @@
     var bar = document.getElementById('progressbar_' + fileId);
     var setWidth = function (pct) { if (bar) bar.style.width = pct + '%'; };
     setWidth(0);
-    UI.toast('开始下载：' + filename, 'info');
     if (!window.CSDTransfer) {
       UI.toast('下载暂不可用，请稍后重试。', 'error');
       return;
     }
+    var notice = UI.downloadNotice
+      ? UI.downloadNotice({ name: filename, onRetry: function () { downloadFile(fileId, filename, sizeBytes, pwd); } })
+      : null;
     window.CSDTransfer.download({
       id: fileId,
       pwd: pwd,
@@ -47,9 +49,9 @@
       progressBar: bar
     }).then(function () {
       setWidth(100);
-      UI.toast('下载完成', 'success');
+      if (notice) notice.done();
     }).catch(function (error) {
-      UI.toast('下载未完成，请稍后重试。', 'error');
+      if (notice) notice.failed();
     });
   }
 

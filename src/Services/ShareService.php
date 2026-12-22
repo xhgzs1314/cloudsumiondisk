@@ -185,7 +185,7 @@ final class ShareService
         }
         $dirRepo = new DirectoryRepository();
         $folders = $dirRepo->listChildren($uid, $pathId);
-        $files = (new \App\Repositories\FileRepository())->listByOwnerAndDir($uid, $pathId);
+        $files = (new \App\Repositories\FileRepository())->listPublicByOwnerAndDir($uid, $pathId);
         return [
             'uid' => $uid,
             'head' => ($raw['head'] === '' || $raw['head'] === 'null') ? '云岚档案局' : $raw['head'],
@@ -548,7 +548,7 @@ final class ShareService
         }
         return [
             'folders' => $dirRepo->listChildren($owner, $current),
-            'files' => (new \App\Repositories\FileRepository())->listByOwnerAndDir($owner, $current),
+            'files' => (new \App\Repositories\FileRepository())->listPublicByOwnerAndDir($owner, $current),
             'current' => $current,
             'root' => $root,
         ];

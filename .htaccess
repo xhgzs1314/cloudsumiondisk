@@ -2,7 +2,7 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(ast|yhxplus)/(.*)$ public/$1/$2 [L]
+    RewriteRule ^ast/(.*)$ public/ast/$1 [L]
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^ public/index.php [L,QSA]
 </IfModule>

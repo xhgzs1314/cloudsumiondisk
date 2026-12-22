@@ -74,9 +74,14 @@
     };
   }
 
-  function putPart(url, blob, onLoaded) {
+  function putPart(url, blob, onLoaded, signal, xhrs) {
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
+      if (xhrs) xhrs.push(xhr);
+      if (signal) {
+        if (signal.aborted) { xhr.abort(); return; }
+        signal.addEventListener('abort', function () { try { xhr.abort(); } catch (e) { /* ignore */ } }, { once: true });
+      }
       xhr.open('PUT', url, true);
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
       xhr.upload.onprogress = function (event) {
@@ -124,7 +129,8 @@
         size: file.size,
         type: file.type || 'application/octet-stream',
         pwd: options.pwd || 'null',
-        dic: options.dic || '/'
+        dic: options.dic || '/',
+        hide_in_space: options.hideInSpace ? 1 : 0
       })
     });
     var init = await readJson(initResp);
@@ -144,8 +150,26 @@
     var nextIndex = 0;
     var failed = false;
     var failure = null;
+    var aborted = false;
+    var xhrs = [];
+    var signal = options.signal || null;
+    var onAbort = function () {
+      if (aborted) return;
+      aborted = true;
+      xhrs.forEach(function (x) { try { x.abort(); } catch (e) { /* ignore */ } });
+      try { postComplete(uploadId, true).catch(function () { /* best effort */ }); } catch (e) { /* ignore */ }
+    };
+    if (signal) {
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    }
+    var waitResume = function () {
+      return options.waitResume ? Promise.resolve(options.waitResume()) : Promise.resolve();
+    };
     var worker = async function () {
-      while (!failed) {
+      while (!failed && !aborted) {
+        if (options.isPaused && options.isPaused()) await waitResume();
+        if (aborted) return;
         var index = nextIndex++;
         if (index >= parts.length) return;
         var part = parts[index];
@@ -156,9 +180,10 @@
             var sum = 0;
             for (var i = 0; i < loadedByPart.length; i++) sum += loadedByPart[i];
             reportProgress(options, sum, totalSize);
-          });
+          }, signal, xhrs);
           loadedByPart[index] = Number(part.size);
         } catch (err) {
+          if (aborted) return;
           failed = true;
           failure = err;
           return;
@@ -169,6 +194,8 @@
     var count = Math.min(MAX_PARALLEL_PARTS, parts.length);
     for (var w = 0; w < count; w++) workers.push(worker());
     await Promise.all(workers);
+    if (signal) signal.removeEventListener('abort', onAbort);
+    if (aborted) return { success: false, cancelled: true, message: '上传已取消' };
     if (failed) {
       try { await postComplete(uploadId, true); } catch (ignore) { /* best effort */ }
       return { success: false, message: failure ? failure.message : '上传失败' };
@@ -192,12 +219,16 @@
     var totalChunks = Math.ceil(total / chunkSize);
     var uploadId = generateUploadId(file);
     var headersBase = uploadHeaders();
+    var signal = options.signal || null;
     for (var index = 1, start = 0; start < total; index++, start += chunkSize) {
+      if (options.isPaused && options.isPaused() && options.waitResume) await options.waitResume();
+      if (signal && signal.aborted) return { success: false, cancelled: true, message: '上传已取消' };
       var end = Math.min(start + chunkSize, total);
       var chunk = file.slice(start, end);
       var response = await fetch('/upload/', {
         method: 'POST',
         credentials: 'same-origin',
+        signal: signal || undefined,
         headers: Object.assign({
           'Content-Type': 'application/octet-stream; charset=ISO-8859-1',
           'Accept': 'application/json',
@@ -209,7 +240,8 @@
           'x-file-totalchunks': String(totalChunks),
           'x-file-uploadid': encodeURIComponent(uploadId),
           'x-file-sizeall': String(total),
-          'x-file-dicid': options.dic || '/'
+          'x-file-dicid': options.dic || '/',
+          'x-file-hide-in-space': options.hideInSpace ? '1' : '0'
         }, headersBase),
         body: chunk
       });
@@ -237,17 +269,18 @@
       return { success: false, message: '登录状态已失效，请重新登录。' };
     }
     reportProgress(options, 0, file.size);
+    var cancelled = function (err) { return !!(err && (err.name === 'AbortError' || /取消/.test(String(err.message || '')))); };
     var direct;
     try {
       direct = await directUpload(file, options);
     } catch (err) {
-      return { success: false, message: err && err.message ? err.message : '上传失败，请重试。' };
+      return { success: false, cancelled: cancelled(err), message: err && err.message ? err.message : '上传失败，请重试。' };
     }
     if (direct && direct.fallbackProxy) {
       try {
         return await proxyUpload(file, options);
       } catch (err) {
-        return { success: false, message: err && err.message ? err.message : '上传失败，请重试。' };
+        return { success: false, cancelled: cancelled(err), message: err && err.message ? err.message : '上传失败，请重试。' };
       }
     }
     return direct;
@@ -412,10 +445,15 @@
       var originalText = anchor.textContent;
       anchor.setAttribute('data-busy', '1');
       anchor.textContent = '准备下载…';
+      var notice = global.UI && typeof global.UI.downloadNotice === 'function'
+        ? global.UI.downloadNotice({ name: options.name || '文件', onRetry: function () { anchor.click(); } })
+        : null;
       download(options).then(function (result) {
-        if (!result || !result.navigated) toast('下载完成', 'success');
+        if (!result || !result.navigated) {
+          if (notice) notice.done(); else toast('下载完成', 'success');
+        }
       }).catch(function (error) {
-        toast('下载失败，请稍后重试。', 'error');
+        if (notice) notice.failed(); else toast('下载失败，请稍后重试。', 'error');
       }).then(function () {
         anchor.removeAttribute('data-busy');
         anchor.textContent = originalText;

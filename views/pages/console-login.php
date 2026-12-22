@@ -26,6 +26,10 @@
           </div>
 
           <form class="ui-form" id="login-form">
+            <input type="hidden" name="sa_token" value="<?= e($silentToken) ?>">
+            <input class="sa-hp" type="text" name="sa_hp" value="" autocomplete="off" tabindex="-1" aria-hidden="true" aria-label="请勿填写此字段">
+            <input type="hidden" name="sa_dwell" value="0">
+            <input type="hidden" name="sa_act" value="0">
             <div class="ui-stack" style="gap:var(--space-4)">
               <div class="ui-field"><label class="ui-field__label" for="louser">用户名</label><input class="ui-field__control" type="text" id="louser" placeholder="请输入用户名" autocomplete="username"></div>
               <div class="ui-field"><label class="ui-field__label" for="lopass">密码</label><input class="ui-field__control" type="password" id="lopass" placeholder="请输入密码" autocomplete="current-password"></div>
@@ -35,6 +39,10 @@
 
           <form class="ui-form" id="register-form" hidden>
             <?= csrf_field() ?>
+            <input type="hidden" name="sa_token" value="<?= e($silentToken) ?>">
+            <input class="sa-hp" type="text" name="sa_hp" value="" autocomplete="off" tabindex="-1" aria-hidden="true" aria-label="请勿填写此字段">
+            <input type="hidden" name="sa_dwell" value="0">
+            <input type="hidden" name="sa_act" value="0">
             <div class="ui-stack" style="gap:var(--space-4)">
               <div class="ui-field"><label class="ui-field__label" for="zcuser">用户名</label><input class="ui-field__control" type="text" id="zcuser" placeholder="4-32 位字母、数字、下划线或连字符" autocomplete="username"></div>
               <div class="ui-field"><label class="ui-field__label" for="zcpass">密码</label><input class="ui-field__control" type="password" id="zcpass" placeholder="6-72 位，建议字母+数字混合" autocomplete="new-password"></div>
@@ -53,6 +61,10 @@
 
           <form class="ui-form" id="reset-form" hidden method="post" action="/resetpassword.php">
             <?= csrf_field() ?>
+            <input type="hidden" name="sa_token" value="<?= e($silentToken) ?>">
+            <input class="sa-hp" type="text" name="sa_hp" value="" autocomplete="off" tabindex="-1" aria-hidden="true" aria-label="请勿填写此字段">
+            <input type="hidden" name="sa_dwell" value="0">
+            <input type="hidden" name="sa_act" value="0">
             <div class="ui-stack" style="gap:var(--space-4)">
               <div class="ui-field"><label class="ui-field__label" for="reset_mail">注册邮箱</label><input class="ui-field__control" type="email" id="reset_mail" name="mail" placeholder="请输入注册时使用的邮箱" autocomplete="email"></div>
               <div class="ui-field">

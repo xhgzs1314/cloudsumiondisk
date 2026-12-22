@@ -2,7 +2,7 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    # 已存在的静态文件/目录直接放行（public/ast、public/yhxplus 等）
+    # 已存在的静态文件/目录直接放行（public/ast 等）
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]

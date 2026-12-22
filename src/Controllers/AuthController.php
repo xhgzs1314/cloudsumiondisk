@@ -13,6 +13,7 @@ use App\Support\Config;
 use App\Support\Csrf;
 use App\Support\RateLimiter;
 use App\Support\Session;
+use App\Support\SilentAuth;
 
 /**
  * 登录/注册/登出（用户端 + 馆长端）
@@ -33,8 +34,9 @@ final class AuthController extends Controller
             'brandSub' => 'ADMISSION',
             'footerBrand' => '云岚档案局 · ADMISSION',
             'apiToken' => (string)Config::get('api_token', ''),
+            'silentToken' => SilentAuth::issue(),
             'bodyClass' => 'ui-page',
-            'pageScripts' => ['/ast/language.js', '/yhxplus/stable/authgame/auth1.1.js', '/ast/ui/console-login.js'],
+            'pageScripts' => ['/ast/language.js', '/ast/ui/silent-auth.js', '/ast/ui/console-login.js'],
         ], 'public');
     }
 
@@ -43,6 +45,9 @@ final class AuthController extends Controller
         if (!$request->isPost() || !$this->validApiToken($request)) {
             http_response_code(405);
             exit;
+        }
+        if (!SilentAuth::verify($request)) {
+            $this->notice('人机验证未通过，请刷新页面后重试', '/console/login.php', 'error');
         }
         $ip = $request->ip();
         $result = AuthService::login(
@@ -65,6 +70,9 @@ final class AuthController extends Controller
         }
         if (!Csrf::verify((string)$request->post('csrf_token', ''))) {
             $this->notice('页面已过期，请刷新后重试', '/console/login.php', 'error');
+        }
+        if (!SilentAuth::verify($request)) {
+            $this->notice('人机验证未通过，请刷新页面后重试', '/console/login.php', 'error');
         }
         $result = AuthService::register(
             (string)$request->post('account', ''),
@@ -121,6 +129,9 @@ final class AuthController extends Controller
         }
         if (!RateLimiter::allow('password_reset_form', $request->ip(), 20, 3600)) {
             $this->notice('操作过于频繁，请稍后再试', '/console/login.php', 'error');
+        }
+        if (!SilentAuth::verify($request)) {
+            $this->notice('人机验证未通过，请刷新页面后重试', '/console/login.php', 'error');
         }
         $result = AuthService::resetPasswordByEmail(
             (string)$request->post('mail', ''),

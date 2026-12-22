@@ -1,67 +1,11 @@
 var _encok_tokens = _session_token_encdio;
-var status_doneupload = true;
-var file_id = null;
 var dic_folder_id = document.getElementById('file-list-header-andmoreset').getAttribute('data-root');
-async function handleUpload() {
-    if (!status_doneupload) {
-        Swal.fire({
-            icon: 'error',
-            title: '操作未完成',
-            text: '请等待当前上传结束。',
-        });
+function handleUpload() {
+    if (window.UploadQueue) {
+        window.UploadQueue.open();
         return;
     }
-
-    const uploadButton = document.getElementById('uploadButtons');
-    const fileInput = document.getElementById('fileInputElement');
-    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    if (!file) {
-        Swal.fire({
-            icon: 'error',
-            title: '操作未完成',
-            text: '请选择要上传的文件。',
-        });
-        return;
-    }
-    if (!window.CSDTransfer) {
-        Swal.fire({
-            icon: 'error',
-            title: '上传暂不可用',
-            text: '请稍后重试。',
-        });
-        return;
-    }
-    const progressBar = document.getElementById('progressbar_notok_upload');
-    if (progressBar) progressBar.style.width = '0%';
-    status_doneupload = false;
-    file_id = Date.now() + '-' + file.name;
-    if (uploadButton) uploadButton.disabled = true;
-
-    let result;
-    try {
-        result = await window.CSDTransfer.upload(file, {
-            dic: dic_folder_id,
-            pwd: 'null',
-            progressBar: progressBar
-        });
-    } catch (error) {
-        result = { success: false, message: '上传未完成，请稍后重试。' };
-    }
-
-    if (result && result.success) {
-        if (progressBar) progressBar.style.width = '100%';
-        status_doneupload = true;
-        if (uploadButton) uploadButton.disabled = false;
-        Swal.fire('上传完成', '文件上传成功。', 'success');
-        setTimeout(function () {
-            window.location.reload();
-        }, 2000);
-        return;
-    }
-
-    Swal.fire('上传失败', '上传未完成，请稍后重试。', 'error');
-    status_doneupload = true;
-    if (uploadButton) uploadButton.disabled = false;
+    UI.toast('上传任务暂不可用，请刷新页面后重试。', 'error');
 }
 function bind_2_check_ifnewfileiploadprepare(container) {
     let tooltip = null;
@@ -106,63 +50,17 @@ function bind_2_check_ifnewfileiploadprepare(container) {
     });
 }
 function handleFileSelect(event) {
-    if (document.querySelector('[axsi-notupload]')) {
-        document.querySelector('[axsi-notupload]').remove();
-    }
-    function bytestomb(bytes) {
-        return (bytes / (1024 * 1024)).toFixed(2);
-    }
-    const file = event.target.files[0];
-    if (!file) {
+    const files = event.target && event.target.files ? Array.from(event.target.files) : [];
+    if (!files.length || !window.CSDTransfer || !window.UploadQueue) {
+        if (!window.CSDTransfer || !window.UploadQueue) UI.toast('上传暂不可用，请刷新页面后重试。', 'error');
         return;
     }
-
-    var typeoffile = file.type;
-    if (file.type === '' || file.type === null || file.type === undefined) {
-        typeoffile = 'application/octet-stream';
-    }
-    const newfileitem = document.createElement('div');
-    newfileitem.classList.add('file-item');
-    newfileitem.setAttribute('axsi-notupload', false);
-    const fileNameContainer = document.createElement('div');
-    fileNameContainer.classList.add('file-name-container');
-    fileNameContainer.setAttribute('data-name', file.name);
-    const fileName = document.createElement('span');
-    fileName.classList.add('file-name');
-    const icon = document.createElement('i');
-    icon.classList.add('fa', 'fa-ban');
-    icon.setAttribute('aria-hidden', 'true');
-    fileName.appendChild(icon);
-    const fileNameText = document.createTextNode(file.name.length > 25 ? file.name.substring(0, 25) + '...' : file.name);
-    fileName.appendChild(fileNameText);
-    fileNameContainer.appendChild(fileName);
-    const downloadIcon = document.createElement('i');
-    downloadIcon.classList.add('fa', 'fa-download');
-    downloadIcon.setAttribute('id', 'download_ico_one_file');
-    downloadIcon.setAttribute('data-sizes', bytestomb(file.size));
-    downloadIcon.setAttribute('data-name', file.name);
-    downloadIcon.setAttribute('data-fileid', 'notok_upload');
-    const editIcon = document.createElement('i');
-    editIcon.classList.add('fa', 'fa-cog');
-    editIcon.setAttribute('id', 'edit_ico_one_file');
-    const reportIcon = document.createElement('i');
-    reportIcon.classList.add('fa', 'fa-remove');
-    reportIcon.setAttribute('id', 'report_ico_one_file');
-    const fileDate = document.createElement('span');
-    fileDate.classList.add('file-date');
-    fileDate.textContent = new Date(file.lastModified).toLocaleString();
-    newfileitem.appendChild(fileNameContainer);
-    newfileitem.appendChild(fileDate);
-    const progressContainer = document.createElement('div');
-    progressContainer.classList.add('progress-container');
-    const progressBar = document.createElement('div');
-    progressBar.classList.add('progress-bar');
-    progressBar.id = 'progressbar_notok_upload';
-    progressContainer.appendChild(progressBar);
-    newfileitem.appendChild(progressContainer);
-    const fileListContainer = document.querySelector('.file-list');
-    fileListContainer.appendChild(newfileitem);
-    bind_2_check_ifnewfileiploadprepare(progressContainer);
+    const hideEl = document.getElementById('upload-hide-in-space');
+    window.UploadQueue.addFiles(files, {
+        dic: dic_folder_id,
+        hideInSpace: !!(hideEl && hideEl.checked)
+    });
+    event.target.value = '';
 }
 function formatFileSize(bytes) {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -210,7 +108,12 @@ document.addEventListener('DOMContentLoaded', function () {
     async function startDownload(fileId, filename, sizeBytes, pwd) {
         const progressBar = document.getElementById(`progressbar_${fileId}`);
         if (progressBar) progressBar.style.width = '0%';
-        if (window.Qmsg && Qmsg.success) Qmsg.success('正在下载', '请稍候。');
+        const notice = window.UI && UI.downloadNotice
+            ? UI.downloadNotice({
+                name: filename,
+                onRetry: function () { startDownload(fileId, filename, sizeBytes, pwd); }
+            })
+            : null;
         try {
             await window.CSDTransfer.download({
                 id: fileId,
@@ -220,9 +123,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 progressBar: progressBar
             });
             if (progressBar) progressBar.style.width = '100%';
-            Swal.fire('下载完成', '文件已保存', 'success');
+            if (notice) notice.done();
         } catch (error) {
-            Swal.fire('下载失败', '下载未完成，请稍后重试。', 'error');
+            if (notice) notice.failed();
         }
     }
     document.querySelectorAll('#download_ico_one_file').forEach(function (btn) {
@@ -558,6 +461,7 @@ document.getElementById('newfilenamesubmit').addEventListener('click', function 
     const fileid = document.getElementById('newfilenamesubmit').getAttribute('data-fileid');
     const tagsEl = document.getElementById('filetags');
     const tags = tagsEl ? tagsEl.value : '';
+    const hideEl = document.getElementById('filehideinspace');
     const userid = sessionStorage.getItem('user');
     var data = {
         userid: userid,
@@ -565,7 +469,8 @@ document.getElementById('newfilenamesubmit').addEventListener('click', function 
         newname: newname,
         fileid: fileid,
         newpwd: newpwd,
-        tags: tags
+        tags: tags,
+        hide_in_space: hideEl && hideEl.checked ? 1 : 0
     }
     $("#pop1_updatename_file").hide();
     fetch('/apicommand/update/', {
@@ -636,6 +541,8 @@ document.querySelectorAll('#edit_ico_one_file').forEach((item) => {
             if (tagsEl) tagsEl.value = item2.getAttribute('data-tags') || '';
             const pwdEl = document.getElementById('filepwdnew');
             if (pwdEl) pwdEl.value = '';
+            const hideEl = document.getElementById('filehideinspace');
+            if (hideEl) hideEl.checked = item2.getAttribute('data-hide-in-space') === '1';
             document.getElementById('newfilenamesubmit').setAttribute('data-fileid', file_ids_o);
             $("#pop2_updatename_folder_falsebtn").off('click').on('click', function () {
                 $("#pop1_updatename_file").hide();

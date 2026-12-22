@@ -197,9 +197,12 @@ function clickModalConfirm(page) {
       const start = net.requests.length;
       await page.setInputFiles('#fileInputElement', { name, mimeType: 'text/plain', buffer });
       const [completeResp] = await Promise.all([
-        page.waitForResponse(r => pathname(r.url()) === '/upload/complete' && r.request().method() === 'POST', { timeout: 180000 }),
-        page.click('#uploadButtons')
+        page.waitForResponse(r => pathname(r.url()) === '/upload/complete' && r.request().method() === 'POST', { timeout: 180000 })
       ]);
+      await page.waitForFunction(() => {
+        const rows = document.querySelectorAll('#upload-float .upload-task');
+        return rows.length > 0 && Array.from(rows).every(r => ['done', 'failed', 'cancelled'].includes(r.getAttribute('data-state')));
+      }, null, { timeout: 180000 });
       const completeJson = await completeResp.json().catch(() => ({}));
       await page.waitForTimeout(2300);
       await page.goto(BASE + '/console/upload.php', { waitUntil: 'domcontentloaded' });

@@ -55,7 +55,8 @@ CREATE TABLE `files`  (
   `asets` varchar(255) CHARACTER SET utf8 COLLATE utf8_general_ci NULL DEFAULT NULL,
   `numd` int(11) NULL DEFAULT NULL,
   `isdic` varchar(256) CHARACTER SET utf8 COLLATE utf8_general_ci NULL DEFAULT NULL,
-  `sizes` float NULL DEFAULT NULL
+  `sizes` float NULL DEFAULT NULL,
+  `hide_in_space` tinyint NOT NULL DEFAULT 0
 ) ENGINE = MyISAM CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
