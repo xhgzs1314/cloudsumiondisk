@@ -59,8 +59,12 @@
 
   function toast(message, type, duration) {
     var kind = ['success', 'error', 'warning', 'info'].indexOf(type) >= 0 ? type : 'info';
+    var stack = toastStack();
+    while (stack.children.length >= 4) stack.removeChild(stack.firstChild);
     var item = document.createElement('div');
     item.className = 'ui-toast ui-toast--' + kind;
+    item.setAttribute('data-kind', kind);
+    if (kind === 'error' || kind === 'warning') item.setAttribute('role', 'alert');
     var text = document.createElement('span');
     text.className = 'ui-toast__text';
     text.textContent = String(message == null ? '' : message);
@@ -69,12 +73,29 @@
     close.className = 'ui-toast__close';
     close.setAttribute('aria-label', '关闭提示');
     close.textContent = '×';
-    close.addEventListener('click', function () { item.remove(); });
+    var total = Math.max(1200, Number(duration) || 3600);
+    var timer = null;
+    var remaining = total;
+    var startedAt = Date.now();
+    function dismiss() {
+      if (item.classList.contains('ui-toast--leaving')) return;
+      global.clearTimeout(timer);
+      item.classList.add('ui-toast--leaving');
+      global.setTimeout(function () { item.remove(); }, 190);
+    }
+    close.addEventListener('click', dismiss);
     item.appendChild(text);
     item.appendChild(close);
-    toastStack().appendChild(item);
-    var timer = global.setTimeout(function () { item.remove(); }, duration || 3200);
-    item.addEventListener('mouseenter', function () { global.clearTimeout(timer); });
+    stack.appendChild(item);
+    timer = global.setTimeout(dismiss, remaining);
+    item.addEventListener('mouseenter', function () {
+      global.clearTimeout(timer);
+      remaining = Math.max(500, remaining - (Date.now() - startedAt));
+    });
+    item.addEventListener('mouseleave', function () {
+      startedAt = Date.now();
+      timer = global.setTimeout(dismiss, remaining);
+    });
     return item;
   }
 

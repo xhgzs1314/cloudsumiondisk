@@ -446,6 +446,9 @@ LUA;
                     return ['status' => 404, 'json' => ['success' => false, 'message' => $message]];
                 }
                 $row = $resolved['row'];
+                if (!ShareService::linkAccessAllowed($row, $viewerUid)) {
+                    return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享仅向已登录用户开放，请先登录。']];
+                }
                 if (ShareService::linkRequiresPassword($row) && !ShareService::isLinkUnlocked($shareToken, $row)) {
                     return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享需要访问密码，请先输入密码。']];
                 }
@@ -708,6 +711,10 @@ LUA;
             return ['status' => 403, 'json' => ['success' => false, 'message' => '分享链接已失效']];
         }
         $row = $resolved['row'];
+        $ticketUid = (string)($payload['uid'] ?? '');
+        if (!ShareService::linkAccessAllowed($row, $ticketUid !== '' ? $ticketUid : null)) {
+            return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享仅向已登录用户开放']];
+        }
         if (ShareService::linkRequiresPassword($row) && !ShareService::isLinkUnlocked($shareToken, $row)) {
             return ['status' => 403, 'json' => ['success' => false, 'message' => '该分享需要访问密码，请先输入密码。']];
         }

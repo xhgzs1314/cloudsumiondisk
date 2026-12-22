@@ -70,8 +70,11 @@ final class StorageManager
     }
 
     /**
-     * 上传前选择目标适配器：本地空间充足走本地，否则走 S3。
-     * 配置 strategy=s3（或 CSD_S3_FORCE=1）可强制全部对象走 S3，便于真实链路验证/纯对象存储部署。
+     * 上传前选择目标适配器：
+     * - 后台「优先存储位置」决定默认落点（默认 OSS 优先；可选本地优先）；
+     * - 优先目标不可用（OSS 未配置/本地空间不足）时回退另一侧；
+     * - 配置 strategy=s3（或 CSD_S3_FORCE=1）仍强制全部对象走 S3；
+     * - 环境变量 CSD_STORAGE_PRIORITY=oss|local 可覆盖后台配置。
      * @return array{name:string,storage:StorageInterface}
      */
     public static function forUpload(int $bytes): array
@@ -82,7 +85,27 @@ final class StorageManager
         $s3Config = self::s3Config();
         $s3Ready = self::s3Ready();
         $forceS3 = $s3Ready && strtolower((string)($s3Config['strategy'] ?? '')) === 's3';
-        if (!$forceS3 && ($localOk || !$s3Ready)) {
+        if ($forceS3) {
+            return ['name' => 's3', 'storage' => self::s3()];
+        }
+        $priority = 'oss';
+        try {
+            $priority = \App\Services\SettingsService::storage()['priority'];
+        } catch (\Throwable $e) {
+            $priority = 'oss';
+        }
+        $envPriority = strtolower(trim((string)getenv('CSD_STORAGE_PRIORITY')));
+        if (in_array($envPriority, ['oss', 'local'], true)) {
+            $priority = $envPriority;
+        }
+        if ($priority === 'oss') {
+            if ($s3Ready) {
+                return ['name' => 's3', 'storage' => self::s3()];
+            }
+            return ['name' => 'local', 'storage' => self::local()];
+        }
+        // 本地优先：本地空间不足且对象存储可用时回退 OSS。
+        if ($localOk || !$s3Ready) {
             return ['name' => 'local', 'storage' => self::local()];
         }
         return ['name' => 's3', 'storage' => self::s3()];

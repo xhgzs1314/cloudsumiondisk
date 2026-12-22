@@ -70,7 +70,11 @@ final class ServiceIntegrationTest extends TestCase
             $stmt->execute($this->userIds);
             $stmt = $pdo->prepare('DELETE FROM `report` WHERE `userid` IN (' . $in($this->userIds) . ')');
             $stmt->execute($this->userIds);
+            $stmt = $pdo->prepare('DELETE i FROM `share_link_items` i JOIN `shares` s ON s.id = i.share_id WHERE s.user_id IN (' . $in($this->userIds) . ')');
+            $stmt->execute($this->userIds);
             $stmt = $pdo->prepare('DELETE FROM `shares` WHERE `user_id` IN (' . $in($this->userIds) . ')');
+            $stmt->execute($this->userIds);
+            $stmt = $pdo->prepare('DELETE FROM `share_spaces` WHERE `user_id` IN (' . $in($this->userIds) . ')');
             $stmt->execute($this->userIds);
             $stmt = $pdo->prepare('DELETE FROM `dic` WHERE `froms` IN (' . $in($this->userIds) . ')');
             $stmt->execute($this->userIds);
@@ -106,6 +110,8 @@ final class ServiceIntegrationTest extends TestCase
             $stmt->execute($this->orderNos);
         }
         if ($this->shareTokens) {
+            $stmt = $pdo->prepare('DELETE i FROM `share_link_items` i JOIN `shares` s ON s.id = i.share_id WHERE s.token IN (' . $in($this->shareTokens) . ')');
+            $stmt->execute($this->shareTokens);
             $stmt = $pdo->prepare('DELETE FROM `shares` WHERE `token` IN (' . $in($this->shareTokens) . ')');
             $stmt->execute($this->shareTokens);
         }

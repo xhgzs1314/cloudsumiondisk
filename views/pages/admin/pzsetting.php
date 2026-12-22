@@ -1,6 +1,6 @@
 <?php
 /** @var string $s @var array<string,mixed> $section */
-$tabs = ['mail' => '邮箱', 'redis' => '缓存服务', 'oss' => '对象存储', 'space' => '存储限制', 'personal' => '站点', 'upload' => '上传限制', 'download' => '下载速度'];
+$tabs = ['mail' => '邮箱', 'redis' => '缓存服务', 'oss' => '对象存储', 'storage' => '存储优先', 'space' => '存储限制', 'personal' => '站点', 'upload' => '上传限制', 'download' => '下载速度'];
 ?>
 <div class="section-head"><span class="section-head__num">02 — 配置文件</span><h2>配置文件</h2><span class="section-head__note">SETTINGS</span></div>
 <div class="dossier dossier--accent">
@@ -38,6 +38,19 @@ $tabs = ['mail' => '邮箱', 'redis' => '缓存服务', 'oss' => '对象存储',
       <div class="ui-field"><label class="ui-field__label" for="oss_bucket">存储空间名称</label><input class="ui-field__control" type="text" id="oss_bucket" name="smtp_secure" value="<?= e($section['bucket']) ?>" placeholder="请输入存储空间名称"></div>
       <div class="ui-field"><label class="ui-field__label" for="oss_endpoint">服务地址</label><input class="ui-field__control" type="text" id="oss_endpoint" name="smtp_user" value="<?= e($section['endpoint']) ?>" placeholder="请输入服务地址"></div>
       <div class="ui-field"><label class="ui-field__label" for="oss_region">所在区域</label><input class="ui-field__control" type="text" id="oss_region" name="region" value="<?= e($section['region']) ?>" placeholder="请输入所在区域"></div>
+      <div class="ui-row" style="grid-column:1/-1"><button type="submit" class="ui-btn">保存</button></div>
+    </form>
+<?php elseif ($s === 'storage'): ?>
+    <form action="plugin/call/storage.php" method="post" class="ui-form ui-form-grid">
+      <?= csrf_field() ?>
+      <div class="ui-field">
+        <label class="ui-field__label" for="storage_priority">优先存储单位</label>
+        <select class="ui-field__control" id="storage_priority" name="priority">
+          <option value="oss"<?= ($section['priority'] ?? 'oss') === 'oss' ? ' selected' : '' ?>>对象存储（OSS）优先</option>
+          <option value="local"<?= ($section['priority'] ?? 'oss') === 'local' ? ' selected' : '' ?>>本地存储优先</option>
+        </select>
+        <small class="help-block">新上传文件优先写入所选位置；所选位置不可用或未配置时会自动回退到另一侧。已归档文件保持原存储位置。</small>
+      </div>
       <div class="ui-row" style="grid-column:1/-1"><button type="submit" class="ui-btn">保存</button></div>
     </form>
 <?php elseif ($s === 'space'): ?>

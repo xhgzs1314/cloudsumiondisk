@@ -109,12 +109,20 @@
     var settled = tasks.length > 0 && tasks.every(function (t) {
       return t.state === 'done' || t.state === 'failed' || t.state === 'cancelled';
     });
+    var failed = tasks.filter(function (t) { return t.state === 'failed'; }).length;
+    if (settled && !global.__uploadSummaryShown) {
+      global.__uploadSummaryShown = true;
+      if (global.UI && global.UI.toast) {
+        if (failed > 0) global.UI.toast('有 ' + failed + ' 个文件上传失败，请稍后重试。', 'error');
+        else global.UI.toast('已完成 ' + done + ' 个文件上传。', 'success');
+      }
+    }
     if (settled && footerEl && footerEl.hidden) {
       footerEl.hidden = false;
       footerEl.textContent = '';
       var tip = document.createElement('span');
       tip.className = 'ui-muted ui-text-sm';
-      tip.textContent = '全部任务已结束，刷新清单查看归档结果。';
+      tip.textContent = failed > 0 ? ('有 ' + failed + ' 个文件上传失败，可刷新清单查看已上传结果。') : '全部任务已结束，刷新清单查看归档结果。';
       var refresh = document.createElement('button');
       refresh.type = 'button';
       refresh.className = 'ui-btn ui-btn--sm';
@@ -123,6 +131,7 @@
       footerEl.appendChild(tip);
       footerEl.appendChild(refresh);
     }
+    if (!settled) global.__uploadSummaryShown = false;
   }
 
   function setState(task, state, label) {

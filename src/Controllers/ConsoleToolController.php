@@ -191,22 +191,62 @@ final class ConsoleToolController extends Controller
         if (!$payload) {
             $payload = $request->allPost();
         }
-        $result = ShareService::createLink(
-            $uid,
-            (string)($payload['resource_type'] ?? ''),
-            (string)($payload['resource_id'] ?? ''),
-            [
-                'expires_in' => $payload['expires_in'] ?? 7,
-                'password' => (string)($payload['password'] ?? ''),
-                'permission' => (string)($payload['permission'] ?? 'download'),
-            ]
-        );
+        $options = [
+            'expires_in' => $payload['expires_in'] ?? 7,
+            'password' => (string)($payload['password'] ?? ''),
+            'permission' => (string)($payload['permission'] ?? 'download'),
+            'audience' => (string)($payload['audience'] ?? 'public'),
+        ];
+        $items = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : [];
+        if (!$items && isset($payload['resource_ids']) && is_array($payload['resource_ids'])) {
+            foreach ($payload['resource_ids'] as $resource) {
+                if (is_string($resource) && str_contains($resource, ':')) {
+                    $items[] = $resource;
+                }
+            }
+        }
+        if ($items) {
+            $result = ShareService::createBundle($uid, $items, $options);
+        } else {
+            $result = ShareService::createLink(
+                $uid,
+                (string)($payload['resource_type'] ?? ''),
+                (string)($payload['resource_id'] ?? ''),
+                $options
+            );
+        }
         if ($result['ok']) {
             Response::json([
                 'success' => true,
                 'message' => $result['message'],
-                'data' => ['id' => $result['id'], 'token' => $result['token'], 'url' => $result['url']],
+                'data' => [
+                    'id' => $result['id'],
+                    'token' => $result['token'],
+                    'url' => $result['url'],
+                    'items_count' => $result['items_count'] ?? 1,
+                ],
             ]);
+        }
+        Response::json(['success' => false, 'message' => $result['message']], 400);
+    }
+
+    public function shareLinkUpdate(Request $request): void
+    {
+        $uid = $this->uid($request);
+        $payload = $request->json();
+        if (!$payload) {
+            $payload = $request->allPost();
+        }
+        $id = (int)($payload['id'] ?? 0);
+        $options = [];
+        foreach (['audience', 'permission', 'expires_in', 'expires_at', 'password', 'clear_password'] as $key) {
+            if (array_key_exists($key, $payload)) {
+                $options[$key] = $payload[$key];
+            }
+        }
+        $result = ShareService::updateLink($uid, $id, $options);
+        if ($result['ok']) {
+            Response::json(['success' => true, 'message' => $result['message']]);
         }
         Response::json(['success' => false, 'message' => $result['message']], 400);
     }

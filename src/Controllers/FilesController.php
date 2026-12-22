@@ -30,7 +30,9 @@ final class FilesController extends Controller
         }
         $plain = AuthService::decryptCipherToken($tokenCipher);
         $uid = AuthService::requireApiUid($plain);
-        $result = ShareService::saveFromConsole($uid, $data['alists'] ?? '');
+        $payload = $data['settings'] ?? ($data['alists'] ?? '');
+        $extra = is_array($data['settings'] ?? null) ? ['settings' => $data['settings']] : $data;
+        $result = ShareService::saveFromConsole($uid, $payload, is_array($extra) ? $extra : []);
         Response::json($result);
     }
 

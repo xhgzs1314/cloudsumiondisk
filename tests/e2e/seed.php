@@ -9,7 +9,7 @@ use App\Support\Database;
 $pdo = Database::pdo();
 $pdo->exec('SET NAMES utf8mb4');
 
-$tables = ['orders', 'report', 'cdk', 'files', 'dic', 'shares', 'audit_log', 'user', 'users'];
+$tables = ['orders', 'report', 'cdk', 'files', 'dic', 'share_link_items', 'share_spaces', 'shares', 'audit_log', 'user', 'users'];
 $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
 foreach ($tables as $table) {
     $exists = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');

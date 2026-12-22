@@ -16,6 +16,15 @@ $extraScript = $extraScript ?? '';
   </main>
   <script>
     <?= $extraScript ?>
-    UI.toast(<?= json_encode($message, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode($type) ?>);
-    setTimeout(function () { location.href = <?= json_encode($location, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; }, 900);
+    (function () {
+      var noticeMessage = <?= json_encode($message, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+      var noticeType = <?= json_encode($type) ?>;
+      var noticeLocation = <?= json_encode($location, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+      function run() {
+        if (window.UI && typeof UI.toast === 'function') UI.toast(noticeMessage, noticeType);
+        setTimeout(function () { window.location.href = noticeLocation; }, 900);
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+      else run();
+    })();
   </script>

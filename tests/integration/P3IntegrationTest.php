@@ -73,7 +73,9 @@ final class P3IntegrationTest extends TestCase
         if ($this->userIds) {
             $run('DELETE FROM `files` WHERE `froms` IN (' . $in($this->userIds) . ')', $this->userIds);
             $run('DELETE FROM `dic` WHERE `froms` IN (' . $in($this->userIds) . ')', $this->userIds);
+            $run('DELETE i FROM `share_link_items` i JOIN `shares` s ON s.id = i.share_id WHERE s.user_id IN (' . $in($this->userIds) . ')', $this->userIds);
             $run('DELETE FROM `shares` WHERE `user_id` IN (' . $in($this->userIds) . ')', $this->userIds);
+            $run('DELETE FROM `share_spaces` WHERE `user_id` IN (' . $in($this->userIds) . ')', $this->userIds);
             $run('DELETE FROM `orders` WHERE `user_id` IN (' . $in($this->userIds) . ')', $this->userIds);
             $run('DELETE FROM `audit_log` WHERE `actor_id` IN (' . $in($this->userIds) . ')', $this->userIds);
             $run('DELETE FROM `user` WHERE `id` IN (' . $in($this->userIds) . ')', $this->userIds);
@@ -98,6 +100,7 @@ final class P3IntegrationTest extends TestCase
             }
         }
         if ($this->shareTokens) {
+            $run('DELETE i FROM `share_link_items` i JOIN `shares` s ON s.id = i.share_id WHERE s.token IN (' . $in($this->shareTokens) . ')', $this->shareTokens);
             $run('DELETE FROM `shares` WHERE `token` IN (' . $in($this->shareTokens) . ')', $this->shareTokens);
         }
         if ($this->orderNos) {

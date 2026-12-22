@@ -27,7 +27,7 @@ final class FileRepository
     public function listByOwner(string $uid): array
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT `id`,`names`,`timei`,`pwd`,`asets`,`numd`,`sizes`,`isdic`,`tags` FROM `files` WHERE `froms` = ? AND `deleted_at` IS NULL ORDER BY `timei` DESC'
+            'SELECT `id`,`names`,`timei`,`pwd`,`asets`,`numd`,`sizes`,`isdic`,`tags`,`hide_in_space`,`remark`,`starred` FROM `files` WHERE `froms` = ? AND `deleted_at` IS NULL ORDER BY `timei` DESC'
         );
         $stmt->execute([$uid]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -48,7 +48,7 @@ final class FileRepository
     /** @return array<int,array<string,mixed>> */
     public function listByOwnerAndDir(string $uid, string $dir, ?int $limit = null): array
     {
-        $sql = 'SELECT `id`,`names`,`timei`,`sizes`,`asets`,`numd`,`tags`,`hide_in_space` FROM `files` WHERE `froms` = ? AND `isdic` = ? AND `deleted_at` IS NULL ORDER BY `timei` DESC';
+        $sql = 'SELECT `id`,`names`,`pwd`,`timei`,`sizes`,`asets`,`numd`,`tags`,`hide_in_space`,`remark`,`starred` FROM `files` WHERE `froms` = ? AND `isdic` = ? AND `deleted_at` IS NULL ORDER BY `timei` DESC';
         if ($limit !== null) {
             $sql .= ' LIMIT ' . (int)$limit;
         }
@@ -143,7 +143,7 @@ final class FileRepository
         ]);
     }
 
-    public function updateMeta(string $uid, string $id, string $name, string $pwd, ?string $tags = null, ?int $hideInSpace = null): bool
+    public function updateMeta(string $uid, string $id, string $name, string $pwd, ?string $tags = null, ?int $hideInSpace = null, ?string $remark = null, ?int $starred = null): bool
     {
         // MySQL 在 UPDATE 值未变化时 rowCount() 为 0，不能据此判定失败；
         // 先以归属条件确认目标行存在，再执行幂等更新。
@@ -164,12 +164,36 @@ final class FileRepository
             $sets[] = '`hide_in_space` = ?';
             $params[] = $hideInSpace;
         }
+        if ($remark !== null) {
+            $sets[] = '`remark` = ?';
+            $params[] = $remark;
+        }
+        if ($starred !== null) {
+            $sets[] = '`starred` = ?';
+            $params[] = $starred;
+        }
         $params[] = $id;
         $params[] = $uid;
         $stmt = Database::pdo()->prepare(
             'UPDATE `files` SET ' . implode(', ', $sets) . ' WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL'
         );
         $stmt->execute($params);
+        return true;
+    }
+
+    public function updateStarred(string $uid, string $id, int $starred): bool
+    {
+        $owned = Database::pdo()->prepare(
+            'SELECT 1 FROM `files` WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL LIMIT 1'
+        );
+        $owned->execute([$id, $uid]);
+        if (!$owned->fetchColumn()) {
+            return false;
+        }
+        $stmt = Database::pdo()->prepare(
+            'UPDATE `files` SET `starred` = ? WHERE `id` = ? AND `froms` = ? AND `deleted_at` IS NULL'
+        );
+        $stmt->execute([$starred ? 1 : 0, $id, $uid]);
         return true;
     }
 
@@ -327,7 +351,7 @@ final class FileRepository
     public function searchOwned(string $uid, array $filters, int $limit = 20, int $offset = 0): array
     {
         [$where, $params] = $this->buildSearchWhere($uid, $filters);
-        $sql = 'SELECT `id`,`names`,`timei`,`sizes`,`asets`,`numd`,`isdic`,`tags` FROM `files`'
+        $sql = 'SELECT `id`,`names`,`timei`,`sizes`,`asets`,`numd`,`isdic`,`tags`,`remark`,`starred` FROM `files`'
             . $where . ' ORDER BY `timei` DESC, `id` DESC LIMIT ? OFFSET ?';
         $stmt = Database::pdo()->prepare($sql);
         $i = 1;

@@ -3,7 +3,7 @@
 ?>
   <main class="ui-main ui-container">
     <div class="auth-split">
-      <aside class="auth-split__aside">
+      <aside class="auth-split__aside share-gate-aside" style="--share-bkg:url('<?= e($pageData['bkg1']) ?>')">
         <span class="eyebrow" style="color:var(--accent)">DELIVERY / 交付处</span>
         <h2>一份档案，<br>只交给持有凭证的人。</h2>
         <p>这份分享空间由档案主人设置了交付凭证。输入凭证后即可查阅清单、取阅文件与阅读公告。</p>
@@ -19,7 +19,7 @@
         <div class="dossier dossier--accent" style="width:min(100%,420px)">
           <span class="micro-label">VERIFICATION / 验证</span>
           <h2 style="font-size:22px;margin:8px 0 6px">查验凭证</h2>
-          <p class="ui-muted ui-text-sm" style="margin-bottom:var(--space-6)">凭证由分享者提供，区分大小写。</p>
+          <p class="ui-muted ui-text-sm" style="margin-bottom:var(--space-6)">凭证由分享者提供，区分大小写。<?php if (trim((string)($pageData['password_hint'] ?? '')) !== ''): ?><?= e($pageData['password_hint']) ?><?php endif; ?></p>
           <form method="POST" class="ui-form" id="share-auth-form" action="/share/<?= e($encToken) ?>">
             <?= csrf_field() ?>
             <div class="ui-field">

@@ -76,6 +76,8 @@ final class SearchService
         foreach ($rows as &$row) {
             $row['enc_id'] = Crypto::encodeId((string)$row['id']);
             $row['tag_list'] = $row['tags'] !== '' && $row['tags'] !== null ? explode(',', (string)$row['tags']) : [];
+            $row['remark'] = (string)($row['remark'] ?? '');
+            $row['starred'] = (int)($row['starred'] ?? 0);
         }
         unset($row);
         return [

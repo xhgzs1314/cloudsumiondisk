@@ -110,12 +110,21 @@ try {
     $stmt->execute([$uid, $prefix . '%']);
     $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
     $deletedGb = 0.0;
-    $shareStmt = $pdo->prepare("DELETE FROM `shares` WHERE `resource_type` = 'file' AND `resource_id` = ?");
+    $shareFind = $pdo->prepare(
+        "SELECT DISTINCT s.id FROM `shares` s LEFT JOIN `share_link_items` i ON i.share_id = s.id"
+        . " WHERE (s.resource_type = 'file' AND s.resource_id = ?) OR (i.resource_type = 'file' AND i.resource_id = ?)"
+    );
+    $itemsDel = $pdo->prepare('DELETE FROM `share_link_items` WHERE `share_id` = ?');
+    $shareDel = $pdo->prepare('DELETE FROM `shares` WHERE `id` = ?');
     $delStmt = $pdo->prepare('DELETE FROM `files` WHERE `id` = ?');
     foreach ($rows as $row) {
         StorageManager::deleteRecord((string)$row['asets']);
-        $shareStmt->execute([(string)$row['id']]);
-        $out['deleted_shares'] += $shareStmt->rowCount();
+        $shareFind->execute([(string)$row['id'], (string)$row['id']]);
+        foreach ($shareFind->fetchAll(\PDO::FETCH_COLUMN) as $shareId) {
+            $itemsDel->execute([(int)$shareId]);
+            $shareDel->execute([(int)$shareId]);
+            $out['deleted_shares']++;
+        }
         $delStmt->execute([(string)$row['id']]);
         $deletedGb += ((float)$row['sizes']) / 1024;
         $out['deleted_files']++;

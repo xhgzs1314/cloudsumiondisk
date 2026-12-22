@@ -185,6 +185,34 @@ final class SettingsService
         return max(self::MAX_UPLOAD_MB_MIN, min(self::MAX_UPLOAD_MB_MAX, $mb));
     }
 
+    /** 优先存储位置：oss（默认）| local；对象存储不可用时自动回退本地。 */
+    public const STORAGE_PRIORITY_DEFAULT = 'oss';
+
+    /** @return array{priority:string} */
+    public static function storage(): array
+    {
+        $raw = Settings::get('storage_priority', []);
+        $priority = is_array($raw) ? strtolower(trim((string)($raw['priority'] ?? self::STORAGE_PRIORITY_DEFAULT))) : self::STORAGE_PRIORITY_DEFAULT;
+        if (!in_array($priority, ['oss', 'local'], true)) {
+            $priority = self::STORAGE_PRIORITY_DEFAULT;
+        }
+        return ['priority' => $priority];
+    }
+
+    /** @param array<string,mixed> $post @return array{ok:bool,message:string} */
+    public static function saveStorage(array $post): array
+    {
+        $priority = strtolower(trim((string)($post['priority'] ?? '')));
+        if (!in_array($priority, ['oss', 'local'], true)) {
+            return ['ok' => false, 'message' => '优先存储位置须为 OSS 或本地存储'];
+        }
+        $ok = Settings::update('storage_priority', ['priority' => $priority]);
+        if ($ok) {
+            AuditService::record('config_storage_save', 'config', 'storage', null, 'priority=' . $priority);
+        }
+        return ['ok' => $ok, 'message' => $ok ? '修改成功' : '修改失败，请检查文件权限'];
+    }
+
     public static function download(): array
     {
         $cfg = Settings::get('speed_download_arr', []);

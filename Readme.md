@@ -8,9 +8,9 @@
 ## 1. 功能概览
 
 - **账户**：注册/登录（bcrypt 密码哈希、旧明文/MD5 登录时自动升级）、服务端邮箱验证码注册与找回密码、登录/管理员限流、改密后全端退出（会话纪元 + API token 撤销）、每日签到（奖励流量方向已修正）。
-- **文件**：分片上传、直传对象存储（DPTL）、断点/乱序安全会话、配额预占与事务落库、文件/目录管理、标签、目录图标、在线预览（图片/文本/视频 Range）、回收站（软删除 30 天）、批量移动/删除、队列 ZIP 打包下载。
-- **下载与流量**：提取码、访客次数、VIP/普通用户流量计费、限速档位；S3 文件走 DPTL 分片租约（PHP 只发短时签名与令牌，不占用 worker 等待传输），本地存储自动回退代理流式下载。
-- **分享**：分享空间（标题/公告/背景/访问密码/卷宗清单）与分享链接（文件或目录、有效期、访问密码、`view`/`download` 权限、撤销、访问计数、过期/撤销状态页）。
+- **文件**：分片上传、直传对象存储（DPTL）、断点/乱序安全会话、配额预占与事务落库、文件/目录管理、标签、目录图标、在线预览（图片/文本/视频 Range）、回收站（软删除 30 天）、批量移动/删除、队列 ZIP 打包下载；单文件支持重命名、提取码、标签、个人备注与星标，可在清单中按星标筛选。
+- **下载与流量**：提取码、访客次数、VIP/普通用户流量计费、限速档位；S3 文件走 DPTL 分片租约（PHP 只发短时签名与令牌，不占用 worker 等待传输），本地存储自动回退代理流式下载；后台可配置优先存储位置（默认 OSS 优先，可选本地优先，目标不可用自动回退）。
+- **分享**：分享空间配置数据库化（顶部标题、清单标题、交付凭证与提示、凭证/清单背景、公告、卷首语、页脚落款、主题配色、清单布局、排序方式、元信息/公告展示开关、在线预览开关）；分享链接支持单文件、单目录以及多文件/多目录批量筛选创建，可设置开放对象（所有人/仅登录用户）、有效期、访问密码与 `view`/`download` 权限，已生成的链接可调整开放对象、权限模型、有效期与访问密码，支持撤销、访问计数、过期/撤销状态页。
 - **支付**：易支付下单、异步通知唯一履约（签名校验 + 商品服务端定价 + 订单主键幂等 + 金额校验）、同步回跳只展示、订单对账降级与用户订单页。
 - **管理后台**：馆长登录、配置管理（结构化写入 `private/settings.php`）、用户/文件/举报/CDK/订单、审计检索、运行监控（错误率/5xx/队列/支付通知失败/告警）。
 - **协议与集成**：API Token（`/apicommand/*`）、WebDAV 基础子集（`/dav`）、独立 API 文档 `/api-docs.php`。
@@ -60,8 +60,8 @@ private/                    配置与日志（Web 根外，勿入库真实密钥
   certs/                    CA 包（可选，忽略）
   s3.local.php              本机 S3 测试凭据（仅 tools 使用，忽略）
   logs/                     应用/审计/测试日志（忽略）
-storage/                    Web 根外运行数据（uploads 本地文件与分享配置、thumbnails、exports、test-tmp 等，按部署备份）
-migrations/                 可逆迁移（000 初始、001 支付幂等、002 架构、003 P3 功能、schema.sql、migrate.php）
+storage/                    Web 根外运行数据（uploads 本地文件、thumbnails、exports、test-tmp 等，按部署备份）
+migrations/                 可逆迁移（初始表、支付幂等、架构收敛、功能补齐、公告空间展示开关、分享空间数据库化/分享链接多对象/文件备注星标、schema.sql、migrate.php）
 bin/                        worker.php、schedule-jobs.php、monitor.php、queue-status.php、audit-search.php
 tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPTL 压测、清理与基线归档）
 ```
@@ -83,7 +83,8 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 - **中间件**：`console`（会话 uid → `$request->attribute('uid')`）、`admin`（馆长会话）、`csrf`（后台写操作/支付发起/工具页写操作）、`same-origin`（API/上传/分享配置）。鉴权/CSRF 失败会写审计记录。
 - **身份**：服务端权威，请求体 `userid` 全部忽略；API/上传用加密 token 与绑定 uid 校验。
 - **模板**：`views` 内无 `<style>` 块，统一使用 `public/ast/ui/{tokens,brand,components,console,admin}.css` 与主题变量；暗色通过 `data-theme` + localStorage + `prefers-color-scheme`。
-- **存储**：`StorageManager::forUpload()` 按本地剩余空间或 `strategy=s3`/`CSD_S3_FORCE=1` 选择适配器；记录前缀 `s3::>` 标识对象存储；TLS 校验始终开启，CA 可来自配置 `cacert`、`CSD_S3_CA_BUNDLE`、`CSD_CA_BUNDLE` 或 `private/certs/cacert.pem`。
+- **存储**：`StorageManager::forUpload()` 按后台「优先存储位置」（`storage_priority.priority`，默认 `oss`，可选 `local`；优先目标不可用自动回退另一侧；环境变量 `CSD_STORAGE_PRIORITY` 可覆盖；`strategy=s3`/`CSD_S3_FORCE=1` 仍强制对象存储）选择适配器，代理上传、直传初始化与 WebDAV PUT/COPY 共用；记录前缀 `s3::>` 标识对象存储；TLS 校验始终开启，CA 可来自配置 `cacert`、`CSD_S3_CA_BUNDLE`、`CSD_CA_BUNDLE` 或 `private/certs/cacert.pem`。
+- **分享数据模型**：分享空间个性化配置存数据库 `share_spaces`（旧版 `storage/uploads/<uid>/drivenormalpz.afikconfig` 由迁移导入数据库，运行期不再读取文件）；分享链接对象清单存 `share_link_items`（单对象链接兼容 `shares.resource_type/resource_id`）；文件备注与星标存 `files.remark` / `files.starred`。
 - **队列**：Redis List/ZSet/死信 + `bin/worker.php` 常驻消费；支持延迟、指数退避重试、死信、状态查询与指标。
 
 ---
@@ -94,7 +95,7 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 ### 5.1 上传
 
-- **直传（S3）**：`POST /upload/init`（5 MB/片，上限后台「上传限制」可配、默认 100 MB）返回 `upload_id` 与分片预签名 PUT URL（1 小时有效）；客户端并发 PUT；`POST /upload/complete` 以 S3 `ListParts` 为权威校验片号/大小，合并后读取真实对象前 64 字节做内容安全校验，再事务落库/释放配额预占/入队缩略图。`{upload_id, abort:true}` 可中止并释放配额；超时由 `CleanupUploadsJob` 清理并 abort multipart。
+- **直传（S3）**：`POST /upload/init`（5 MB/片，上限后台「上传限制」可配、默认 100 MB）返回 `upload_id` 与分片预签名 PUT URL（1 小时有效）；客户端并发 PUT；`POST /upload/complete` 以 S3 `ListParts` 为权威校验片号/大小，合并后读取真实对象前 64 字节做内容安全校验，再事务落库/释放配额预占/入队缩略图。`{upload_id, abort:true}` 可中止并释放配额；超时由 `CleanupUploadsJob` 清理并 abort multipart。目标存储由「优先存储位置」决定：默认 OSS 优先，本地优先或 OSS 未配置时走本地代理分片，本地空间不足时回退 OSS。
 - **代理兼容**：`POST /upload/` 仍保留；会话由 `UploadSessionStore` Redis Lua 原子状态机维护，支持并发/乱序/幂等登记与区间重叠拒绝，失败不误杀其它分片。
 - **浏览器**：`public/ast/ui/transfer.js` 的 `CSDTransfer.upload()` 优先走直传（并发 3 片、进度聚合、失败自动 abort）；当目标为本地存储、init 返回 `mode=proxy` 时自动回退 `/upload/` 代理分片。控制台上传页 `/console/upload.php` 已接入。
 
@@ -152,7 +153,7 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 > 仓库内 `private/config.php` 与 `private/settings.php` 含有历史默认占位密钥（用于兼容既有加密数据与本地测试）。**生产部署必须通过环境变量覆盖 `CLOUD_APP_KEY`、`CLOUD_API_TOKEN`、`CLOUD_PAY_KEY`、`CLOUD_REDIS_PASSWORD`，并在评估历史加密数据后执行密钥轮换**。`private/s3.local.php`、`private/certs/`、`storage/s3-bench/`、`storage/test-*`、`private/logs/` 已列入 `.gitignore`。
 
-`private/settings.php` 主要配置段：`redis_pz`、`setting_mail_array`（SMTP）、`mail_imaps`、`rainyun_oss`（S3 兼容对象存储）、`setting_regist`（新用户默认容量/流量）、`website_array`（后台路径、`quascode`、访客限制 `notlogined/notlogined2`）、`payment`（易支付，加密存储）、`speed_download_arr`、`monitor`（监控阈值与 webhook）、`upload_limit`（单文件上传上限 `max_mb`，默认 100、范围 1~10240MB，后台「上传限制」页可改，浏览器/代理/WebDAV 共用）。修改走 `SettingsService`/`Settings::update` 原子 `var_export` 写入，后台配置表单不拼接 PHP 源码。
+`private/settings.php` 主要配置段：`redis_pz`、`setting_mail_array`（SMTP）、`mail_imaps`、`rainyun_oss`（S3 兼容对象存储）、`storage_priority`（优先存储位置 / 后台项「优先存储单位」`priority`：`oss` 默认 / `local`，后台「存储优先」页可改；仅影响新上传，已有文件保持原存储位置）、`setting_regist`（新用户默认容量/流量）、`website_array`（后台路径、`quascode`、访客限制 `notlogined/notlogined2`）、`payment`（易支付，加密存储）、`speed_download_arr`、`monitor`（监控阈值与 webhook）、`upload_limit`（单文件上传上限 `max_mb`，默认 100、范围 1~10240MB，后台「上传限制」页可改，浏览器/代理/WebDAV 共用）。修改走 `SettingsService`/`Settings::update` 原子 `var_export` 写入，后台配置表单不拼接 PHP 源码。
 
 ### 7.2 对象存储（S3 兼容）
 
@@ -164,6 +165,7 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 | `CSD_S3_BUCKET` / `CSD_S3_ACCESS_KEY` / `CSD_S3_SECRET_KEY` / `CSD_S3_REGION` | 对象存储连接与签名 |
 | `CSD_S3_STRATEGY=s3` 或 `CSD_S3_FORCE=1` | 强制所有上传走对象存储（本地空间充足时默认走本地） |
 | `CSD_S3_CA_BUNDLE` / `CSD_CA_BUNDLE` | 自定义 CA 包路径（Linux 未配置系统 CA 时使用） |
+| `CSD_STORAGE_PRIORITY=oss\|local` | 覆盖后台「优先存储位置」设置，决定新上传默认落点 |
 
 - S3 客户端与所有原生 cURL 始终开启 TLS 校验（CA 未找到时退回系统默认证书库）。
 - 本地开发验证真实 S3 时可把凭据放在被忽略的 `private/s3.local.php`（仅 `tests/tools` 读取），不要写入源码或文档。
@@ -179,7 +181,7 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 - **密码与会话**：bcrypt（`password_hash`）+ 旧明文/MD5 兼容升级；会话 Cookie `HttpOnly + SameSite=Lax + Secure(HTTPS)`，登录/改密 `session_regenerate_id`/会话纪元；`console`/`admin` 鉴权由路由中间件统一。
 - **CSRF/限流**：后台写操作与工具页写操作校验 CSRF；登录/注册/入馆/验证码/分享密码/WebDAV 认证失败按 IP/账号双维度限流；API/上传走 token + 同源校验。
-- **身份权威**：API/上传身份取自 token 绑定用户；请求体 `userid` 与服务端不一致时无效；文件/目录/分享/订单均做归属校验。
+- **身份权威**：API/上传身份取自 token 绑定用户；请求体 `userid` 与服务端不一致时无效；文件/目录/分享/订单均做归属校验。分享链接开放对象为「仅登录用户」时，落地页、预览、代理下载与租约下载均校验控制台登录态；文件备注与星标仅所有者可见，不进入公开清单、分享空间或他人视图。
 - **上传安全**：扩展名黑名单（含双扩展名）、危险 MIME/魔数（`<?php`/shebang/可执行 MIME）在代理首块与直传完成后读取真实对象前 64 字节双重校验；配额 Redis 预占 + 事务落库；上传目录权限 0755。
 - **支付**：异步通知验签 + 金额/商品服务端校验 + 订单主键幂等 + 行锁发码；同步回跳不履约；对账任务对 pending 单二次查单；
 - **输出与响应头**：模板输出统一 `e()` 转义；下载 `Content-Disposition` 使用 `filename*` + 净化；预览接口设置 `nosniff` 与严格 CSP；
@@ -217,6 +219,7 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
   - 上传：`POST /upload/init` → 分片 PUT 预签名 URL → `POST /upload/complete`（或代理 `POST /upload/`）。
   - 下载：`GET /files/lease.php`（控制台/分享空间 `id`；分享链接 `share[&file]`）→ 按 Range 直连对象存储；`GET /files/?<加密ID>&pwd=` 与 `GET /shared/<token>/download` 仍为本地存储/兼容代理路径。
 - 详细协议与示例以 `/api-docs.php` 为准，路由与鉴权要求可与 `src/Http/Routes.php` 对照。
+- 分享链接：`POST /console/sharelinks.php` 支持 `items[{resource_type,resource_id}]` 多对象创建与 `audience(public|login)`，`POST /console/sharelink/update.php` 可调整开放对象、权限、有效期与访问密码。文件个性化：`/apicommand/update/` 支持 `remark`、`starred`，`/apicommand/starfile/` 用于切换星标。
 
 ---
 
@@ -224,8 +227,8 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 ### 11.1 需要备份
 
-1. **数据库**：`mysqldump --single-transaction --routines --triggers <db> > backup.sql`（包含 `user/files/dic/shares/orders/cdk/report/audit_log/migrations` 等）。
-2. **本地文件与生成物**：`storage/uploads/`（本地存储对象、历史分享配置）、`storage/thumbnails/`（可重建，建议保留）、`storage/sharingconfigure/`（若存在）、`storage/exports/`（临时包可忽略）。
+1. **数据库**：`mysqldump --single-transaction --routines --triggers <db> > backup.sql`（包含 `user/files/dic/shares/share_link_items/share_spaces/orders/cdk/report/audit_log/migrations` 等）。
+2. **本地文件与生成物**：`storage/uploads/`（本地存储对象；旧版分享空间文件配置已迁移至数据库，如仍存在可保留备份）、`storage/thumbnails/`（可重建，建议保留）、`storage/sharingconfigure/`（若存在）、`storage/exports/`（临时包可忽略）。
 3. **配置与密钥**：`private/config.php`、`private/db.php`、`private/settings.php`、`private/profile.php`、`private/certs/`（若使用自定义 CA）、实际生效的环境变量清单（密钥不得写入工单/仓库）。
 4. **代码版本**：当前工作区快照与 `composer.lock`（若重新部署执行 `composer install --no-dev --optimize-autoloader`）。
 
@@ -307,6 +310,7 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 | `private/config.php` 的 `app_key` / `api_token` / `pay_key` | 加密编号、票据签名、接口令牌、支付配置解密 | 历史加密数据需评估轮换；`app_keys` 保留旧密钥可灰度切换票据校验 |
 | `private/settings.php` 的 `redis_pz` | 会话、限流、上传会话、下载租约、队列与监控桶 | 连接变更后旧令牌与上传会话可能失效，用户需重新登录 |
 | `private/settings.php` 的 `upload_limit.max_mb` | 浏览器直传、代理上传与 WebDAV PUT 的单文件上限 | 不超过对象存储单片上限；已签发未完成上传按签发时上限处理 |
+| `private/settings.php` 的 `storage_priority.priority`（或 `CSD_STORAGE_PRIORITY`） | 新上传文件的默认落点（默认 OSS 优先；本地优先时空间不足回退 OSS） | 仅影响改动后新上传；已有文件按 `asets` 前缀保持原位置；OSS 未配置或未就绪时自动回退本地 |
 | `private/settings.php` 的 `website_array.notlogined2` | 访客上传上限 | 与全局上限是同时满足的关系，不是覆盖关系 |
 | `private/settings.php` 的 `speed_download_arr` | 非 VIP 下载限速档位 | 限速档位影响续租次数与租约总量，档位调低后长文件续租次数增加 |
 | `private/settings.php` 的 `monitor` | 告警阈值、冷却与通知地址 | 调整后下一个统计窗口生效 |
@@ -321,13 +325,15 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 | 下载请求返回 409 | 响应含 `expected` 字段 | 分片偏移与已授权区间不衔接；按 `expected` 重试或重新鉴权 |
 | 下载地址 403 | 带 `Range` 请求被拒绝 | 地址 60 秒有效，且 `Range` 必须与服务签发的区间完全一致；重新申请租约 |
 | 上传在 `complete` 阶段报缺片 | 响应含 `missing` / `mismatched` | 补传缺失片后再次提交完成；仍失败可用 `abort:true` 中止并重新上传 |
+| 后台已设 OSS 优先但上传走了本地代理 | `/upload/init` 返回 `mode=proxy`，记录落本地 | 检查对象存储凭据/桶/端点是否齐全（未就绪会自动回退本地），或是否设置了 `CSD_STORAGE_PRIORITY=local` |
+| 分享链接仅登录用户但访客打不开 | 落地页提示需登录，预览/下载/租约返回 403 | 属开放对象限制；访客登录后访问，或由分享者在「设置」中改为所有人 |
 | 登录页提示邮箱验证不可用 | 页面提示“邮箱验证暂不可用” | 使用账号密码登录；邮箱验证需要对应的收件扩展与邮件配置 |
 | 后台监控部分数据不可用 | 监控页提示部分数据暂不可用 | 不影响文件读写；检查缓存服务与后台任务运行状态 |
 | 访问 `/install/` 被拦截 | 存在 `install.lock` | 这是预期行为；如需重装先备份数据并移除锁文件 |
 
 ### 13.3 数据权威与可重建边界
 
-- **数据库是资源与业务的权威来源**：文件与目录条目、归属、配额、订单、分享与审计记录以数据库为准。对象存储中的字节是文件内容权威来源；数据库记录的大小字段保留 6 位小数，与对象实际字节存在不超过 1 KB 的换算误差，下载鉴权按此容差处理。
+- **数据库是资源与业务的权威来源**：文件与目录条目、归属、配额、订单、分享链接及其对象清单、分享空间配置、文件备注/星标与审计记录以数据库为准。对象存储中的字节是文件内容权威来源；数据库记录的大小字段保留 6 位小数，与对象实际字节存在不超过 1 KB 的换算误差，下载鉴权按此容差处理。
 - **缓存服务中的状态可重建**：会话、限流窗口、上传会话、下载租约进度与限速令牌、队列与监控分钟桶均可丢失后重建。清理缓存会导致用户重新登录、未完成上传失效，但不会损坏已落库的文件。
 - **后台任务是最终一致性的组成部分**：ZIP 打包、回收站到期清理、缩略图生成、审计补写与订单对账由 `bin/worker.php` 承载。守护进程未运行时，这些动作不会自动完成。
 - **审计双写有回退通道**：写库失败时落 `audit-fallback.jsonl`，由 `FlushAuditFallbackJob` 或 `bin/audit-search.php` 补写；排障时应同时检查数据库与回退文件。

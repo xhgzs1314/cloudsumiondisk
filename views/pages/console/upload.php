@@ -1,15 +1,17 @@
 <?php
-/** @var string $pathid @var string $session_token_enc @var array<int,array<string,mixed>> $folders @var array<int,array<string,mixed>> $files @var array<int,array<string,mixed>> $allFolders */
+/** @var string $pathid @var string $session_token_enc @var array<int,array<string,mixed>> $folders @var array<int,array<string,mixed>> $files @var array<int,array<string,mixed>> $allFolders @var bool $starOnly */
 function gbchangetobytes(mixed $gb): float
 {
     return (float)$gb * 1024 * 1024 * 1024;
 }
 $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦', '❖'];
+$starOnly = !empty($starOnly);
 ?>
         <div class="section-head"><span class="section-head__num">01 — 卷宗管理</span><h2>文件管理</h2><span class="section-head__note">ARCHIVE / FILES</span></div>
         <div class="ui-row--between" style="margin-bottom:var(--space-6)">
-          <p class="ui-muted">上传、重命名、移动、打标签、在线预览与取阅。删除先进入回收站，可在 30 天内恢复。单文件上限 <strong><?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB</strong>。</p>
+          <p class="ui-muted">上传、重命名、移动、打标签、备注、星标、在线预览与取阅。删除先进入回收站，可在 30 天内恢复。单文件上限 <strong><?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB</strong>。</p>
           <div class="ui-row">
+            <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/console/upload.php<?= $starOnly ? '' : '?star=1' ?>"><?= $starOnly ? '查看全部' : '仅看星标' ?></a>
             <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="newfolder-backage">新建卷宗</button>
             <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="fileInput">选择文件</button>
             <button class="ui-btn ui-btn--sm" type="button" id="uploadButtons">上传任务</button>
@@ -60,8 +62,10 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
             <h2 id="file-title" style="font-size:20px;margin:8px 0 var(--space-5)">档案设置</h2>
             <div class="ui-stack" style="gap:var(--space-4)">
               <div class="ui-field"><label class="ui-field__label" for="filenamenew">新名称</label><input class="ui-field__control" type="text" id="filenamenew" placeholder="请输入档案名称"></div>
-              <div class="ui-field"><label class="ui-field__label" for="filepwdnew">提取码</label><input class="ui-field__control" type="text" id="filepwdnew" placeholder="留空表示不设提取码"></div>
+              <div class="ui-field"><label class="ui-field__label" for="filepwdnew">提取码</label><input class="ui-field__control" type="text" id="filepwdnew" placeholder="留空表示不设提取码" autocomplete="off"></div>
               <div class="ui-field"><label class="ui-field__label" for="filetags">标签</label><input class="ui-field__control" type="text" id="filetags" placeholder="逗号分隔，最多 10 个，如：年度,合同,待归档"></div>
+              <div class="ui-field"><label class="ui-field__label" for="fileremarknew">备注</label><input class="ui-field__control" type="text" id="fileremarknew" maxlength="200" placeholder="仅自己可见的备注，最多 200 字"></div>
+              <label class="ui-check"><input type="checkbox" id="filestarnednew"><span>设为星标</span></label>
               <label class="ui-check"><input type="checkbox" id="filehideinspace"><span>取消在公告空间展示</span></label>
             </div>
             <div class="ui-modal__actions">
@@ -96,23 +100,27 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
               <span class="file-date"><?= e($folder['timei']) ?></span>
             </div>
           <?php endforeach; ?>
-          <?php foreach ($files as $file): $inum++; ?>
-            <div class="file-item">
+          <?php foreach ($files as $file): $inum++; $isStarred = (int)($file['starred'] ?? 0) === 1; ?>
+            <div class="file-item<?= $isStarred ? ' is-starred' : '' ?>">
               <div class="file-entry-main">
                 <input type="checkbox" class="p3-select" data-kind="file" data-id="<?= e($file['enc_id']) ?>" data-name="<?= e($file['names']) ?>" aria-label="选择文件 <?= e($file['names']) ?>">
-                <div draggable="true" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>" data-tags="<?= e($file['tags'] ?? '') ?>" data-hide-in-space="<?= (int)($file['hide_in_space'] ?? 0) ?>" class="file-name-container p3-file-name" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+                <div draggable="true" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>" data-pwd="<?= e((string)($file['pwd'] ?? 'null')) ?>" data-tags="<?= e($file['tags'] ?? '') ?>" data-remark="<?= e($file['remark'] ?? '') ?>" data-starred="<?= $isStarred ? 1 : 0 ?>" data-hide-in-space="<?= (int)($file['hide_in_space'] ?? 0) ?>" class="file-name-container p3-file-name" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
                   <span class="file-mark file-mark--archive" aria-hidden="true">DOC</span>
                   <span class="p3-file-text">
-                    <span class="file-name ui-truncate"><?= e(mb_substr($file['names'], 0, 40, 'UTF-8')) ?></span>
+                    <span class="file-name ui-truncate"><?= $isStarred ? '<span class="p3-star-mark" aria-label="已加星标">★</span> ' : '' ?><?= e(mb_substr($file['names'], 0, 40, 'UTF-8')) ?></span>
                     <?php if (!empty($file['tag_list'])): ?>
                       <span class="p3-tags">
                         <?php foreach ($file['tag_list'] as $tag): ?><span class="p3-tag"><?= e($tag) ?></span><?php endforeach; ?>
                       </span>
                     <?php endif; ?>
+                    <?php if (($file['remark'] ?? '') !== ''): ?>
+                      <span class="ui-muted ui-text-xs p3-remark">备注：<?= e($file['remark']) ?></span>
+                    <?php endif; ?>
                   </span>
                 </div>
               </div>
               <div class="file-toolbar">
+                <button class="ui-btn ui-btn--ghost ui-btn--sm p3-star-btn" type="button" data-star-toggle data-fileid="<?= e($file['enc_id']) ?>" data-starred="<?= $isStarred ? 1 : 0 ?>" aria-label="<?= $isStarred ? '取消星标' : '设为星标' ?>" title="<?= $isStarred ? '取消星标' : '设为星标' ?>"><?= $isStarred ? '★' : '☆' ?></button>
                 <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="download_ico_one_file" aria-label="取阅文件" data-sizes="<?= e((string)gbchangetobytes($file['sizes'])) ?>" data-name="<?= e($file['names']) ?>" data-fileid="<?= e($file['enc_id']) ?>">取阅</button>
                 <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" data-preview-file data-preview-url="/files/preview.php?id=<?= e(rawurlencode((string)$file['enc_id'])) ?>" data-ext="<?= e($file['ext']) ?>" data-name="<?= e($file['names']) ?>" aria-label="预览文件">预览</button>
                 <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="edit_ico_one_file" aria-label="设置文件">设置</button>

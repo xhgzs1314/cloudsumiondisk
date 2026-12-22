@@ -50,8 +50,9 @@
     }).then(function () {
       setWidth(100);
       if (notice) notice.done();
-    }).catch(function (error) {
+    }).catch(function () {
       if (notice) notice.failed();
+      UI.toast('下载未完成，请检查网络后重试。', 'error');
     });
   }
 
@@ -76,33 +77,68 @@
     });
   }
 
+  function reportToken() {
+    if (window._session_token_encdio) return Promise.resolve(window._session_token_encdio);
+    return fetch('/upload/token', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (data) {
+        if (data && data.success && data.token) {
+          window._session_token_encdio = data.token;
+          return data.token;
+        }
+        return '';
+      })
+      .catch(function () { return ''; });
+  }
+
   function initReports() {
     document.querySelectorAll('#report_ico_one_file').forEach(function (item) {
       item.addEventListener('click', function () {
-        var userid = sessionStorage.getItem('user');
-        if (!userid || !window._session_token_encdio) { UI.toast('请先登录', 'warning'); return; }
-        var downloadIcon = item.parentElement.querySelector('#download_ico_one_file');
-        if (!downloadIcon) return;
-        UI.prompt({ title: '举报文件', message: '请填写举报原因（10-200 字）', placeholder: '举报原因' })
-          .then(function (reason) {
-            if (!reason) return;
-            if (reason.length < 10 || reason.length > 200) { UI.toast('原因需为 10-200 字', 'error'); return; }
-            var path = window.location.pathname.split('/').pop();
-            fetch('/apicommand/reportnew/', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                userid: userid,
-                beuserid: path,
-                file_name: downloadIcon.getAttribute('data-name'),
-                file_ids: downloadIcon.getAttribute('data-fileid'),
-                reason: reason,
-                token: window._session_token_encdio
-              })
-            }).then(function (r) { return r.json(); })
-              .then(function (data) { UI.toast(data.success ? '举报提交成功' : '举报提交失败', data.success ? 'success' : 'error'); })
-              .catch(function () { UI.toast('举报失败，请稍后重试。', 'error'); });
-          });
+        if (item.getAttribute('data-busy') === '1') return;
+        reportToken().then(function (token) {
+          if (!token) {
+            UI.toast('请先登录后再举报。', 'warning');
+            return;
+          }
+          var toolbar = item.closest('.file-toolbar');
+          var downloadIcon = toolbar ? toolbar.querySelector('#download_ico_one_file') : null;
+          var fileId = item.getAttribute('data-report-file') || (downloadIcon ? downloadIcon.getAttribute('data-fileid') : '');
+          var fileName = downloadIcon ? downloadIcon.getAttribute('data-name') : '';
+          if (!fileId || !fileName) return;
+          UI.prompt({ title: '举报文件', message: '请填写举报原因（10-200 字）', placeholder: '举报原因' })
+            .then(function (reason) {
+              if (reason === null || reason === undefined) return;
+              reason = String(reason).trim();
+              if (reason.length < 10 || reason.length > 200) { UI.toast('举报原因需为 10-200 字。', 'warning'); return; }
+              item.setAttribute('data-busy', '1');
+              item.disabled = true;
+              var path = window.location.pathname.split('/').pop();
+              fetch('/apicommand/reportnew/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  beuserid: path,
+                  file_name: fileName,
+                  file_ids: fileId,
+                  reason: reason,
+                  token: token
+                })
+              }).then(function (r) {
+                return r.json().catch(function () { return { success: false }; }).then(function (data) {
+                  if (!r.ok && data.success === undefined) data.success = false;
+                  return data;
+                });
+              }).then(function (data) {
+                UI.toast(data.success ? '举报已提交，感谢你的反馈。' : '举报未能提交，请稍后重试。', data.success ? 'success' : 'error');
+              }).catch(function () {
+                UI.toast('网络异常，举报未能提交，请稍后重试。', 'error');
+              }).then(function () {
+                item.removeAttribute('data-busy');
+                item.disabled = false;
+              });
+            });
+        });
       });
     });
   }

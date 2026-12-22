@@ -15,15 +15,29 @@ function csd_link_size(mixed $mb): string
 ?>
   <main class="ui-main ui-container ui-stack">
 <?php if ($state !== 'active'): ?>
+    <?php
+    $stateHeadline = match ($state) {
+        'expired' => '这份交付链接，已经不在有效期内。',
+        'revoked' => '这份交付链接，已被分享者撤销。',
+        'login_required' => '这份交付链接，仅向已登录用户开放。',
+        default => '这份交付链接，当前无法查看。',
+    };
+    $stateSeal = match ($state) {
+        'expired' => '过期',
+        'revoked' => '撤销',
+        'login_required' => '需登录',
+        default => '失效',
+    };
+    ?>
     <section class="auth-split">
       <aside class="auth-split__aside">
         <span class="eyebrow" style="color:var(--accent)">SHARED LINK / 分享链接</span>
-        <h2>这份交付链接，<br>已经不在有效期内。</h2>
+        <h2><?= e($stateHeadline) ?></h2>
         <p><?= e($message ?? '链接不可用') ?></p>
         <div class="dossier-sheet" style="margin-top:var(--space-6)">
           <div class="dossier-sheet__head">
             <div><span class="micro-label">DELIVERY STATUS</span><h3 style="margin-top:6px;font-size:16px">云岚档案局</h3></div>
-            <div class="seal seal--sm" aria-hidden="true"><?= e($state === 'expired' ? '过期' : ($state === 'revoked' ? '撤销' : '失效')) ?></div>
+            <div class="seal seal--sm" aria-hidden="true"><?= e($stateSeal) ?></div>
           </div>
           <div class="dossier-sheet__foot"><div class="barcode" aria-hidden="true"></div><span class="micro-label">LINK UNAVAILABLE</span></div>
         </div>

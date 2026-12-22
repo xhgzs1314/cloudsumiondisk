@@ -83,6 +83,7 @@ final class Routes
         $r[] = ['methods' => ['GET'], 'path' => '/console/batch.php', 'handler' => [ConsoleToolController::class, 'batchStatus'], 'middleware' => ['console']];
         $r[] = ['methods' => ['POST'], 'path' => '/console/batch.php', 'handler' => [ConsoleToolController::class, 'batchAction'], 'middleware' => ['console', 'csrf']];
         $r[] = ['methods' => ['POST'], 'path' => '/console/sharelinks.php', 'handler' => [ConsoleToolController::class, 'shareLinkCreate'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/sharelink/update.php', 'handler' => [ConsoleToolController::class, 'shareLinkUpdate'], 'middleware' => ['console', 'csrf']];
         $r[] = ['methods' => ['POST'], 'path' => '/console/sharelink/revoke.php', 'handler' => [ConsoleToolController::class, 'shareLinkRevoke'], 'middleware' => ['console', 'csrf']];
 
         // ---------- 控制台 ----------
@@ -100,7 +101,7 @@ final class Routes
         $apiMethods = [
             'listfiles' => 'listfiles', 'getinfo' => 'getinfo', 'delete' => 'delete', 'deletedic' => 'deletedic',
             'update' => 'update', 'updatefolder' => 'updatefolder', 'updatefoldername' => 'updatefoldername',
-            'updatefoldericon' => 'updatefoldericon', 'updatetags' => 'updatetags',
+            'updatefoldericon' => 'updatefoldericon', 'updatetags' => 'updatetags', 'starfile' => 'starFile',
             'extheme' => 'extheme', 'cdk' => 'cdk', 'qdlunder' => 'qdlunder', 'reportnew' => 'reportnew',
             'changepassword' => 'changepassword',
         ];
@@ -182,7 +183,7 @@ final class Routes
         foreach ($adminWrites as $file => $method) {
             $r[] = ['methods' => ['POST'], 'path' => '/admin/' . $file, 'handler' => [AdminController::class, $method], 'middleware' => ['admin', 'csrf']];
         }
-        foreach (['smtp' => 'smtp', 'redis' => 'redis', 'oss' => 'oss', 'space' => 'space', 'personal' => 'personal', 'download' => 'download', 'upload' => 'upload'] as $file => $section) {
+        foreach (['smtp' => 'smtp', 'redis' => 'redis', 'oss' => 'oss', 'space' => 'space', 'personal' => 'personal', 'download' => 'download', 'upload' => 'upload', 'storage' => 'storage'] as $file => $section) {
             $r[] = [
                 'methods' => ['POST'],
                 'path' => '/admin/plugin/call/' . $file . '.php',

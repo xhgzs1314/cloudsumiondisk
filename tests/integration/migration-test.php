@@ -73,7 +73,7 @@ function tableNames(PDO $pdo, string $db): array
     return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
-$expectedTables = ['cdk', 'dic', 'files', 'orders', 'report', 'user', 'users', 'shares', 'audit_log', 'migrations'];
+$expectedTables = ['cdk', 'dic', 'files', 'orders', 'report', 'user', 'users', 'shares', 'share_spaces', 'share_link_items', 'audit_log', 'migrations'];
 
 // 1. 空库升级
 dropAllTables($pdo, $testDb);
@@ -87,11 +87,13 @@ check('user has status/role/timestamps', !array_diff(['status', 'role', 'passwor
 $orderCols = $pdo->query("SHOW COLUMNS FROM `orders`")->fetchAll(PDO::FETCH_COLUMN);
 check('orders has payment state columns', !array_diff(['amount', 'status', 'idempotency_key', 'paid_at', 'product_key'], $orderCols));
 $fileCols = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
-check('files has soft-delete/tags/space columns', !array_diff(['deleted_at', 'tags', 'hide_in_space'], $fileCols));
+check('files has soft-delete/tags/space/personal columns', !array_diff(['deleted_at', 'tags', 'hide_in_space', 'remark', 'starred'], $fileCols));
 $dicCols = $pdo->query("SHOW COLUMNS FROM `dic`")->fetchAll(PDO::FETCH_COLUMN);
 check('dic has soft-delete/icon columns', !array_diff(['deleted_at', 'icon'], $dicCols));
 $shareCols = $pdo->query("SHOW COLUMNS FROM `shares`")->fetchAll(PDO::FETCH_COLUMN);
-check('shares has access count columns', !array_diff(['access_count', 'last_access_at'], $shareCols));
+check('shares has access count/audience columns', !array_diff(['access_count', 'last_access_at', 'audience', 'updated_at'], $shareCols));
+$spaceCols = $pdo->query("SHOW COLUMNS FROM `share_spaces`")->fetchAll(PDO::FETCH_COLUMN);
+check('share_spaces has personalization columns', !array_diff(['accent', 'layout', 'sort_by', 'show_meta', 'show_notice', 'allow_preview', 'password_hint'], $spaceCols));
 
 // 2. 已有数据升级/回滚不丢行
 $pdo->exec("INSERT INTO `user` (`id`,`username`,`password`,`bdmail`,`capacity`,`rate`,`rated`,`capacityed`,`vip`,`qddate`) VALUES ('MIGUSER','mig','x','m@example.com',1,1,0,0,'1970-01-01','1970-01-01')");
@@ -126,11 +128,28 @@ check('existing db re-up 004 exit 0', $code === 0, $out . $err);
 $colsUp004 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
 check('re-up 004 restores files.hide_in_space', in_array('hide_in_space', $colsUp004, true));
 
+// 2.3 005 分享空间数据库化/分享链接多对象/文件备注星标迁移可下可上、不丢行
+[$code, $out, $err] = runMigrate(['down', '005_share_space_links_files', '--database=' . $testDb]);
+check('existing db down 005 exit 0', $code === 0, $out . $err);
+$tablesDown005 = tableNames($pdo, $testDb);
+check('down 005 removes share_spaces/share_link_items', !in_array('share_spaces', $tablesDown005, true) && !in_array('share_link_items', $tablesDown005, true));
+$colsDown005 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('down 005 removes files.remark/starred', !in_array('remark', $colsDown005, true) && !in_array('starred', $colsDown005, true));
+$shareColsDown005 = $pdo->query("SHOW COLUMNS FROM `shares`")->fetchAll(PDO::FETCH_COLUMN);
+check('down 005 removes shares.audience', !in_array('audience', $shareColsDown005, true));
+check('down 005 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+[$code, $out, $err] = runMigrate(['up', '005_share_space_links_files', '--database=' . $testDb]);
+check('existing db re-up 005 exit 0', $code === 0, $out . $err);
+$tablesUp005 = tableNames($pdo, $testDb);
+check('re-up 005 restores share spaces/items tables', in_array('share_spaces', $tablesUp005, true) && in_array('share_link_items', $tablesUp005, true));
+$colsUp005 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
+check('re-up 005 restores files.remark/starred', in_array('remark', $colsUp005, true) && in_array('starred', $colsUp005, true));
+
 // 3. 全量回滚 → 重建
 [$code, $out, $err] = runMigrate(['down', 'all', '--database=' . $testDb]);
 check('down all exit 0', $code === 0, $out . $err);
 $tablesAfterDown = tableNames($pdo, $testDb);
-$baseLeft = array_intersect(['user', 'users', 'files', 'dic', 'report', 'cdk', 'orders', 'shares', 'audit_log'], $tablesAfterDown);
+$baseLeft = array_intersect(['user', 'users', 'files', 'dic', 'report', 'cdk', 'orders', 'shares', 'share_spaces', 'share_link_items', 'audit_log'], $tablesAfterDown);
 check('down all removes schema tables', empty($baseLeft), 'left=' . implode(',', $baseLeft));
 [$code, $out, $err] = runMigrate(['up', '--database=' . $testDb]);
 check('re-up from empty exit 0', $code === 0, $out . $err);
@@ -138,7 +157,7 @@ $tablesFinal = tableNames($pdo, $testDb);
 $missingFinal = array_values(array_diff($expectedTables, $tablesFinal));
 check('re-up restores full schema', empty($missingFinal), 'missing=' . implode(',', $missingFinal));
 [$code, $out, $err] = runMigrate(['status', '--database=' . $testDb]);
-check('status lists 5 applied migrations', $code === 0 && substr_count($out, '[x]') === 5, $out);
+check('status lists 6 applied migrations', $code === 0 && substr_count($out, '[x]') === 6, $out);
 
 // 清理测试库表，保持可重复运行
 dropAllTables($pdo, $testDb);

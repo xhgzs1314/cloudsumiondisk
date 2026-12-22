@@ -55,7 +55,7 @@ final class AdminController extends Controller
     public function pzsetting(Request $request): void
     {
         $s = (string)$request->query('s', 'mail');
-        if (!in_array($s, ['mail', 'redis', 'oss', 'space', 'personal', 'download', 'upload'], true)) {
+        if (!in_array($s, ['mail', 'redis', 'oss', 'space', 'personal', 'download', 'upload', 'storage'], true)) {
             $s = 'mail';
         }
         $data = [
@@ -66,6 +66,7 @@ final class AdminController extends Controller
             'personal' => SettingsService::personal(),
             'download' => SettingsService::download(),
             'upload' => SettingsService::upload(),
+            'storage' => SettingsService::storage(),
         ];
         $this->view('admin/pzsetting', [
             'pageTitle' => '配置文件 · 云岚档案局',
@@ -184,7 +185,7 @@ final class AdminController extends Controller
             '新建目录' => 'dir_create', '重命名目录' => 'dir_rename',
             '删除目录' => 'dir_delete', '移动目录' => 'dir_move',
             '创建分享' => 'share_create', '修改分享' => 'share_update', '删除分享' => 'share_delete',
-            '修改配置' => 'config_save', '修改上传限制' => 'config_upload_save',
+            '修改配置' => 'config_save', '修改上传限制' => 'config_upload_save', '修改存储优先' => 'config_storage_save',
             '支付通知' => 'pay_notify', '创建订单' => 'order_create', '生成兑换码' => 'cdk_create',
             '下载授权' => 'lease_grant', '下载异常' => 'lease_anomaly',
         ];
@@ -502,6 +503,10 @@ final class AdminController extends Controller
             case 'upload':
                 $result = SettingsService::saveUpload($request->allPost());
                 $redirect = '/admin/pzsetting.php?s=upload';
+                break;
+            case 'storage':
+                $result = SettingsService::saveStorage($request->allPost());
+                $redirect = '/admin/pzsetting.php?s=storage';
                 break;
             default:
                 $result = ['ok' => false, 'message' => '未知配置段'];

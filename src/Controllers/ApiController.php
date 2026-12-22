@@ -69,6 +69,10 @@ final class ApiController
                 'names' => $row['names'], 'pwd' => $row['pwd'], 'timei' => $row['timei'],
                 'asets' => $row['asets'], 'numd' => $row['numd'],
                 'sizes' => (float)$row['sizes'] * 1024,
+                'tags' => (string)($row['tags'] ?? ''),
+                'remark' => (string)($row['remark'] ?? ''),
+                'starred' => (int)($row['starred'] ?? 0),
+                'hide_in_space' => (int)($row['hide_in_space'] ?? 0),
             ]]);
         }
         Response::json(['success' => false, 'message' => 'error: invalid type']);
@@ -99,14 +103,28 @@ final class ApiController
         [$data, $uid] = $this->authBody($request);
         $tags = array_key_exists('tags', $data) ? (string)$data['tags'] : null;
         $hideInSpace = array_key_exists('hide_in_space', $data) ? (((string)$data['hide_in_space'] === '1' || $data['hide_in_space'] === 1 || $data['hide_in_space'] === true) ? 1 : 0) : null;
+        $remark = array_key_exists('remark', $data) ? (string)$data['remark'] : null;
+        $starred = array_key_exists('starred', $data)
+            ? (((string)$data['starred'] === '1' || $data['starred'] === 1 || $data['starred'] === true) ? 1 : 0)
+            : null;
         $result = FileService::updateFileMeta(
             $uid,
             (string)($data['fileid'] ?? ''),
             (string)($data['newname'] ?? ''),
             (string)($data['newpwd'] ?? ''),
             $tags,
-            $hideInSpace
+            $hideInSpace,
+            $remark,
+            $starred
         );
+        Response::json($result);
+    }
+
+    public function starFile(Request $request): void
+    {
+        [$data, $uid] = $this->authBody($request);
+        $flag = ((string)($data['starred'] ?? '0') === '1' || ($data['starred'] ?? 0) === 1 || ($data['starred'] ?? false) === true) ? 1 : 0;
+        $result = FileService::updateFileStarred($uid, (string)($data['fileid'] ?? ''), $flag);
         Response::json($result);
     }
 

@@ -100,8 +100,9 @@ $pageLink = static function (int $page) use ($baseQuery): string {
                         <div class="file-cell">
                           <span class="file-mark" aria-hidden="true"><?= e(strtoupper(substr($ext !== '' ? $ext : 'FILE', 0, 3))) ?></span>
                           <div class="file-cell__body">
-                            <div class="file-cell__name ui-truncate" title="<?= e($item['names']) ?>"><?= e($item['names']) ?></div>
+                            <div class="file-cell__name ui-truncate" title="<?= e($item['names']) ?>"><?= (int)($item['starred'] ?? 0) === 1 ? '<span class="p3-star-mark" aria-label="已加星标">★</span> ' : '' ?><?= e($item['names']) ?></div>
                             <div class="file-cell__meta">编号 <?= e($item['enc_id']) ?> · 目录 <?= e($item['isdic'] ?? '/') ?></div>
+                            <?php if (($item['remark'] ?? '') !== ''): ?><div class="file-cell__meta p3-remark">备注：<?= e($item['remark']) ?></div><?php endif; ?>
                           </div>
                         </div>
                       </td>

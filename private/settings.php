@@ -78,4 +78,8 @@ return array (
   array (
     'max_mb' => 100,
   ),
+  'storage_priority' => 
+  array (
+    'priority' => 'oss',
+  ),
 );

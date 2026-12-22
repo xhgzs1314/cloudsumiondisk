@@ -150,10 +150,20 @@ final class ConsoleController extends Controller
         $uid = $this->uid($request);
         $ctx = $this->context($request, $uid);
         $listing = \App\Services\FileService::listDirectory($uid, $ctx['pathid']);
+        $starOnly = (string)$request->query('star', '') === '1';
+        if ($starOnly) {
+            $listing['files'] = array_values(array_filter(
+                $listing['files'],
+                static fn (array $file): bool => (int)($file['starred'] ?? 0) === 1
+            ));
+        }
         foreach ($listing['files'] as &$file) {
             $file['enc_id'] = Crypto::encodeId((string)$file['id']);
             $file['tag_list'] = ($file['tags'] ?? '') !== '' ? explode(',', (string)$file['tags']) : [];
             $file['ext'] = strtolower(pathinfo((string)$file['names'], PATHINFO_EXTENSION));
+            $file['remark'] = (string)($file['remark'] ?? '');
+            $file['starred'] = (int)($file['starred'] ?? 0);
+            $file['hide_in_space'] = (int)($file['hide_in_space'] ?? 0);
         }
         unset($file);
         $dirRepo = new DirectoryRepository();
@@ -163,6 +173,7 @@ final class ConsoleController extends Controller
             'uiActive' => 'upload',
             'folders' => $listing['folders'],
             'files' => $listing['files'],
+            'starOnly' => $starOnly,
             'allFolders' => $dirRepo->listAllActive($uid),
             'pageScripts' => [
                 '/ast/sweetalert/sweetalert2.all.js',
@@ -185,6 +196,7 @@ final class ConsoleController extends Controller
         $files = (new FileRepository())->listByOwner($uid);
         foreach ($files as &$file) {
             $file['enc_id'] = Crypto::encodeId((string)$file['id']);
+            $file['tag_list'] = ($file['tags'] ?? '') !== '' ? explode(',', (string)$file['tags']) : [];
         }
         unset($file);
         $this->view('console/shares', array_merge($ctx, [

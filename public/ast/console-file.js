@@ -1,4 +1,50 @@
-var _encok_tokens = _session_token_encdio;
+var _encok_tokens = (typeof _session_token_encdio !== 'undefined' && _session_token_encdio) ? _session_token_encdio : (_encok_tokens || '');
+function csdUid() {
+    try {
+        if (typeof _csd_uid !== 'undefined' && _csd_uid) return String(_csd_uid);
+        return sessionStorage.getItem('user') || '';
+    } catch (e) { return ''; }
+}
+function csdToken() {
+    if (_encok_tokens) return _encok_tokens;
+    if (typeof _session_token_encdio !== 'undefined' && _session_token_encdio) {
+        _encok_tokens = _session_token_encdio;
+        return _encok_tokens;
+    }
+    return '';
+}
+function csdEnsureToken() {
+    var token = csdToken();
+    if (token) return Promise.resolve(token);
+    return fetch('/upload/token', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (data) {
+            if (data && data.success && data.token) {
+                _session_token_encdio = data.token;
+                _encok_tokens = data.token;
+                return data.token;
+            }
+            return '';
+        })
+        .catch(function () { return ''; });
+}
+function csdToast(message, type) {
+    if (window.UI && typeof UI.toast === 'function') { UI.toast(message, type || 'info'); return; }
+    if (window.Qmsg) {
+        if (type === 'error' && Qmsg.error) Qmsg.error(message);
+        else if (Qmsg.success) Qmsg.success(message);
+    }
+}
+function csdBusy(button, busy) {
+    if (!button) return;
+    if (busy) {
+        button.setAttribute('data-busy', '1');
+        button.disabled = true;
+    } else {
+        button.removeAttribute('data-busy');
+        button.disabled = false;
+    }
+}
 var dic_folder_id = document.getElementById('file-list-header-andmoreset').getAttribute('data-root');
 function handleUpload() {
     if (window.UploadQueue) {
@@ -189,270 +235,210 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 });
-function fetch_reason_report_submit(fileid) {
-    const data = {
-        fileid: fileid,
-        userid: sessionStorage.getItem('user'),
-        token: _encok_tokens
-    };
-    fetch('/apicommand/delete/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok ' + response.statusText);
-            }
-            return response.json();
+function fetch_reason_report_submit(fileid, trigger) {
+    csdEnsureToken().then(function (token) {
+        if (!token) { csdToast('登录状态已失效，请重新登录后操作。', 'warning'); csdBusy(trigger, false); return; }
+        fetch('/apicommand/delete/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileid: fileid, token: token })
         })
-        .then(data => {
-            if (data.success) {
-                Swal.fire('成功', '文件已删除', 'success');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2000);
-            } else {
-                Swal.fire('操作失败', '删除未完成，请稍后重试。', 'error');
-            }
-        })
-        .catch(error => {
-            Swal.fire('操作失败', '网络异常，请稍后重试。', 'error');
-        });
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok && data.success === undefined) data.success = false;
+                    return data;
+                });
+            })
+            .then(function (data) {
+                if (data.success) {
+                    csdToast('文件已移入回收站。', 'success');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                } else {
+                    csdToast('删除未完成，请稍后重试。', 'error');
+                    csdBusy(trigger, false);
+                }
+            })
+            .catch(function () {
+                csdToast('网络异常，删除未完成，请稍后重试。', 'error');
+                csdBusy(trigger, false);
+            });
+    });
 }
 document.querySelectorAll('#report_ico_one_file').forEach((item) => {
     item.addEventListener('click', function () {
-        var userid = sessionStorage.getItem('user');
-        if (userid === null || userid === undefined) {
-            Swal.fire('提示', '请先登录。', 'error');
-            return;
-        }
-        if (_session_token_encdio === null || _session_token_encdio === undefined) {
-            Swal.fire('提示', '请先登录。', 'error');
-            return;
-        }
-        const row = item.closest('.file-item');
-        const item2 = row ? row.querySelector('.file-name-container') : null;
-        if (!item2) return;
-        var file_name_o = item2.getAttribute('data-name');
-        var file_ids_o = item2.getAttribute('data-fileid');
-        Swal.fire({
-            title: '确定要删除该文件吗？',
-            text: "文件名：" + file_name_o,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: '确认删除'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                fetch_reason_report_submit(file_ids_o);
+        csdEnsureToken().then(function (token) {
+            if (!token) {
+                csdToast('请先登录后再操作。', 'warning');
+                return;
             }
+            const row = item.closest('.file-item');
+            const item2 = row ? row.querySelector('.file-name-container') : null;
+            if (!item2) return;
+            var file_name_o = item2.getAttribute('data-name');
+            var file_ids_o = item2.getAttribute('data-fileid');
+            UI.confirm({
+                title: '移入回收站',
+                message: '文件《' + file_name_o + '》将移入回收站，30 天内可恢复。',
+                confirmText: '确认删除',
+                danger: true
+            }).then(function (ok) {
+                if (ok) {
+                    csdBusy(item, true);
+                    fetch_reason_report_submit(file_ids_o, item);
+                }
+            });
         });
     });
 });
-function fetch_package_delete_folder(myid, folderid) {
-    var userid = sessionStorage.getItem('user');
-    var data = {
-        userid: userid,
-        token: _encok_tokens,
-        myid: myid,
-        fatherid: folderid
-    }
-    fetch('/apicommand/deletedic/', {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Network response was not ok");
-            }
-            return response.json();
+function fetch_package_delete_folder(myid, folderid, trigger) {
+    csdEnsureToken().then(function (token) {
+        if (!token) { csdToast('登录状态已失效，请重新登录后操作。', 'warning'); csdBusy(trigger, false); return; }
+        fetch('/apicommand/deletedic/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: token, myid: myid, fatherid: folderid })
         })
-        .then(data => {
-            if (data.success) {
-                Swal.fire('删除成功', '目录已删除。', 'success');
-                setTimeout(function () { window.location.reload(); }, 2000);
-            } else {
-                Swal.fire({
-                    title: '操作失败',
-                    text: '请稍后重试。',
-                    icon: 'error'
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok && data.success === undefined) data.success = false;
+                    return data;
                 });
-            }
-        })
-        .catch(error => {
-            Swal.fire({
-                title: '操作失败',
-                text: '网络异常，请稍后重试。',
-                icon: 'error'
-
+            })
+            .then(function (data) {
+                if (data.success) {
+                    csdToast('卷宗已移入回收站。', 'success');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                } else {
+                    csdToast('删除未完成，请稍后重试。', 'error');
+                    csdBusy(trigger, false);
+                }
+            })
+            .catch(function () {
+                csdToast('网络异常，删除未完成，请稍后重试。', 'error');
+                csdBusy(trigger, false);
             });
-        });
+    });
 }
 document.querySelectorAll('#report_ico_one_folder').forEach((item) => {
     item.addEventListener('click', function () {
-        var userid = sessionStorage.getItem('user');
-        if (userid === null || userid === undefined) {
-            Swal.fire('提示', '请先登录。', 'error');
-            return;
-        }
-        if (_session_token_encdio === null || _session_token_encdio === undefined) {
-            Swal.fire('提示', '请先登录。', 'error');
-            return;
-        }
-        const row = item.closest('.file-item');
-        const item2 = row ? row.querySelector('.dic-name') : null;
-        if (!item2) return;
-        var file_name_o = item2.getAttribute('data-name');
-        var file_ids_o = item2.getAttribute('data-fileid');
-        Swal.fire({
-            title: '确定要删除该文件夹吗？',
-            text: "文件夹名：" + file_name_o,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: '确认删除'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                fetch_package_delete_folder(file_ids_o, file_ids_o);
+        csdEnsureToken().then(function (token) {
+            if (!token) {
+                csdToast('请先登录后再操作。', 'warning');
+                return;
             }
+            const row = item.closest('.file-item');
+            const item2 = row ? row.querySelector('.dic-name') : null;
+            if (!item2) return;
+            var file_name_o = item2.getAttribute('data-name');
+            var file_ids_o = item2.getAttribute('data-fileid');
+            UI.confirm({
+                title: '移入回收站',
+                message: '卷宗《' + file_name_o + '》及其内容将移入回收站，30 天内可恢复。',
+                confirmText: '确认删除',
+                danger: true
+            }).then(function (ok) {
+                if (ok) {
+                    csdBusy(item, true);
+                    fetch_package_delete_folder(file_ids_o, file_ids_o, item);
+                }
+            });
         });
     });
 });
-function fetch_package_new_folder(foldername, fatherids) {
-    var userid = sessionStorage.getItem('user');
-    var data = {
-        userid: userid,
-        token: _encok_tokens,
-        newname: foldername,
-        fatherid: fatherids
-    }
-
-    fetch('/apicommand/extheme/', {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Network response was not ok");
-            }
-            return response.json();
+function fetch_package_new_folder(foldername, fatherids, trigger) {
+    csdEnsureToken().then(function (token) {
+        if (!token) { csdToast('登录状态已失效，请重新登录后操作。', 'warning'); csdBusy(trigger, false); return; }
+        fetch('/apicommand/extheme/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: token, newname: foldername, fatherid: fatherids })
         })
-        .then(data => {
-            if (data.success) {
-                Swal.fire('创建成功', `目录“${foldername}”已创建。`, 'success');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2500);
-            } else {
-                Swal.fire({
-                    title: '操作失败',
-                    text: '请稍后重试。',
-                    icon: 'error'
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok && data.success === undefined) data.success = false;
+                    return data;
                 });
-            }
-        })
-        .catch(error => {
-            Swal.fire({
-                title: '操作失败',
-                text: '网络异常，请稍后重试。',
-                icon: 'error'
-
+            })
+            .then(function (data) {
+                if (data.success) {
+                    csdToast('卷宗已创建。', 'success');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                } else {
+                    csdToast('创建失败，请稍后重试。', 'error');
+                    csdBusy(trigger, false);
+                }
+            })
+            .catch(function () {
+                csdToast('网络异常，创建未完成，请稍后重试。', 'error');
+                csdBusy(trigger, false);
             });
-        });
+    });
 }
 document.getElementById('newfolder-backage').addEventListener('click', function () {
+    const trigger = this;
     const fatherfolderid = document.getElementById('file-list-header-andmoreset').getAttribute('data-root');
-    Swal.fire({
-        title: '创建新文件夹',
-        input: 'text',
-        inputPlaceholder: '文件夹名',
-        showCancelButton: true,
-        confirmButtonText: '创建',
-        cancelButtonText: '取消'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            const subdirectoryName = result.value;
-            if (subdirectoryName.trim() !== '') {
-                fetch_package_new_folder(subdirectoryName, fatherfolderid);
-            } else {
-                Swal.fire('Error', '文件夹名不能为空。', 'error');
-            }
+    UI.prompt({ title: '新建卷宗', message: '请输入卷宗名称', placeholder: '卷宗名称' }).then(function (value) {
+        if (value === null || value === undefined) return;
+        const subdirectoryName = String(value).trim();
+        if (subdirectoryName !== '') {
+            csdBusy(trigger, true);
+            fetch_package_new_folder(subdirectoryName, fatherfolderid, trigger);
         } else {
-            Swal.fire('已取消', '未创建文件夹。', 'info');
+            csdToast('卷宗名不能为空。', 'warning');
         }
     });
 });
 
 document.getElementById('newfoldernamesubmit').addEventListener('click', function () {
+    const button = this;
     const newname = document.getElementById('foldernamenew').value;
     if (newname.trim() === '') {
-        Qmsg.error('文件夹名不能为空');
+        csdToast('卷宗名不能为空。', 'warning');
         return;
     }
     const folderid = document.getElementById('newfoldernamesubmit').getAttribute('data-fileid');
     const iconEl = document.getElementById('foldericonnew');
     const icon = iconEl ? iconEl.value : '';
-    const userid = sessionStorage.getItem('user');
-    var data = {
-        userid: userid,
-        token: _encok_tokens,
-        newname: newname,
-        fileid: folderid,
-        icon: icon
-    }
-    $("#pop1_updatename_folder").hide();
-    fetch('/apicommand/updatefoldername/', {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Network response was not ok");
-            }
-            return response.json();
+    csdBusy(button, true);
+    csdEnsureToken().then(function (token) {
+        if (!token) { csdToast('登录状态已失效，请重新登录后操作。', 'warning'); csdBusy(button, false); return; }
+        fetch('/apicommand/updatefoldername/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: token, newname: newname.trim(), fileid: folderid, icon: icon })
         })
-        .then(data => {
-            if (data.success) {
-                Qmsg.success('文件夹名已更新');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2500);
-            } else {
-                Swal.fire({
-                    title: '操作失败',
-                    text: '请稍后重试。',
-                    icon: 'error'
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok && data.success === undefined) data.success = false;
+                    return data;
                 });
-            }
-        })
-        .catch(error => {
-            Swal.fire({
-                title: '操作失败',
-                text: '网络异常，请稍后重试。',
-                icon: 'error'
-
+            })
+            .then(function (data) {
+                if (data.success) {
+                    $("#pop1_updatename_folder").hide();
+                    csdToast('卷宗设置已保存。', 'success');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                } else {
+                    csdToast('保存失败，请稍后重试。', 'error');
+                    csdBusy(button, false);
+                }
+            })
+            .catch(function () {
+                csdToast('网络异常，保存未完成，请稍后重试。', 'error');
+                csdBusy(button, false);
             });
-        });
+    });
 });
 document.getElementById('newfilenamesubmit').addEventListener('click', function () {
+    const button = this;
     const newname = document.getElementById('filenamenew').value;
     let newpwd = document.getElementById('filepwdnew').value;
     if (newname.trim() === '') {
-        Qmsg.error('文件名不能为空');
+        csdToast('文件名不能为空。', 'warning');
         return;
     }
     if (newpwd.trim() === '' || newpwd.trim() === null) {
@@ -461,53 +447,50 @@ document.getElementById('newfilenamesubmit').addEventListener('click', function 
     const fileid = document.getElementById('newfilenamesubmit').getAttribute('data-fileid');
     const tagsEl = document.getElementById('filetags');
     const tags = tagsEl ? tagsEl.value : '';
+    const remarkEl = document.getElementById('fileremarknew');
+    const remark = remarkEl ? remarkEl.value.trim() : '';
+    const starEl = document.getElementById('filestarnednew');
+    const starred = starEl && starEl.checked ? 1 : 0;
     const hideEl = document.getElementById('filehideinspace');
-    const userid = sessionStorage.getItem('user');
-    var data = {
-        userid: userid,
-        token: _encok_tokens,
-        newname: newname,
-        fileid: fileid,
-        newpwd: newpwd,
-        tags: tags,
-        hide_in_space: hideEl && hideEl.checked ? 1 : 0
-    }
-    $("#pop1_updatename_file").hide();
-    fetch('/apicommand/update/', {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Network response was not ok");
-            }
-            return response.json();
+    csdBusy(button, true);
+    csdEnsureToken().then(function (token) {
+        if (!token) { csdToast('登录状态已失效，请重新登录后操作。', 'warning'); csdBusy(button, false); return; }
+        fetch('/apicommand/update/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                token: token,
+                newname: newname.trim(),
+                fileid: fileid,
+                newpwd: newpwd,
+                tags: tags,
+                remark: remark,
+                starred: starred,
+                hide_in_space: hideEl && hideEl.checked ? 1 : 0
+            })
         })
-        .then(data => {
-            if (data.success) {
-                Qmsg.success('文件属性已更新');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2500);
-            } else {
-                Swal.fire({
-                    title: '操作失败',
-                    text: '请稍后重试。',
-                    icon: 'error'
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok && data.success === undefined) data.success = false;
+                    return data;
                 });
-            }
-        })
-        .catch(error => {
-            Swal.fire({
-                title: '操作失败',
-                text: '网络异常，请稍后重试。',
-                icon: 'error'
-
+            })
+            .then(function (data) {
+                if (data.success) {
+                    $("#pop1_updatename_file").hide();
+                    csdToast('档案设置已保存。', 'success');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                } else {
+                    csdToast('保存失败，请检查填写内容后重试。', 'error');
+                    csdBusy(button, false);
+                }
+            })
+            .catch(function () {
+                csdToast('网络异常，保存未完成，请稍后重试。', 'error');
+                csdBusy(button, false);
             });
-        });
+    });
 });
 document.querySelectorAll('#edit_ico_one_folder').forEach((item) => {
     item.addEventListener('click', function () {
@@ -540,7 +523,14 @@ document.querySelectorAll('#edit_ico_one_file').forEach((item) => {
             const tagsEl = document.getElementById('filetags');
             if (tagsEl) tagsEl.value = item2.getAttribute('data-tags') || '';
             const pwdEl = document.getElementById('filepwdnew');
-            if (pwdEl) pwdEl.value = '';
+            if (pwdEl) {
+                const pwdValue = item2.getAttribute('data-pwd');
+                pwdEl.value = (pwdValue && pwdValue !== 'null') ? pwdValue : '';
+            }
+            const remarkEl = document.getElementById('fileremarknew');
+            if (remarkEl) remarkEl.value = item2.getAttribute('data-remark') || '';
+            const starEl = document.getElementById('filestarnednew');
+            if (starEl) starEl.checked = item2.getAttribute('data-starred') === '1';
             const hideEl = document.getElementById('filehideinspace');
             if (hideEl) hideEl.checked = item2.getAttribute('data-hide-in-space') === '1';
             document.getElementById('newfilenamesubmit').setAttribute('data-fileid', file_ids_o);
@@ -550,51 +540,104 @@ document.querySelectorAll('#edit_ico_one_file').forEach((item) => {
         });
     });
 });
-function changefolderorfileinfolder(ido, idt, opinionwhat,opinionwhat2) {
-    const userid = sessionStorage.getItem('user');
-    var data = {
-        userid: userid,
-        token: _encok_tokens,
-        opinion: opinionwhat,
-        id1: ido,
-        id2: idt,
-        id3: opinionwhat2
-    }
-    fetch('/apicommand/updatefolder/', {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Network response was not ok");
+document.querySelectorAll('[data-star-toggle]').forEach(function (button) {
+    button.addEventListener('click', function () {
+        if (button.getAttribute('data-busy') === '1') return;
+        const row = button.closest('.file-item');
+        const container = row ? row.querySelector('.file-name-container') : null;
+        if (!container) return;
+        const fileId = button.getAttribute('data-fileid') || container.getAttribute('data-fileid');
+        const next = button.getAttribute('data-starred') === '1' ? 0 : 1;
+        csdBusy(button, true);
+        csdEnsureToken().then(function (token) {
+            if (!token) {
+                csdToast('登录状态已失效，请重新登录后操作。', 'warning');
+                csdBusy(button, false);
+                return;
             }
-            return response.json();
-        })
-        .then(data => {
-            if (data.success) {
-                Qmsg.success('资源位置已更新');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2500);
-            } else {
-                Swal.fire({
-                    title: '操作失败',
-                    text: '请稍后重试。',
-                    icon: 'error'
+            fetch('/apicommand/starfile/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: token, fileid: fileId, starred: next ? 1 : 0 })
+            })
+                .then(function (r) {
+                    return r.json().catch(function () { return {}; }).then(function (data) {
+                        if (!r.ok && data.success === undefined) data.success = false;
+                        return data;
+                    });
+                })
+                .then(function (data) {
+                    if (!data.success) {
+                        csdToast('星标设置未保存，请稍后重试。', 'error');
+                        csdBusy(button, false);
+                        return;
+                    }
+                    button.setAttribute('data-starred', next ? '1' : '0');
+                    button.textContent = next ? '★' : '☆';
+                    button.setAttribute('aria-label', next ? '取消星标' : '设为星标');
+                    button.title = next ? '取消星标' : '设为星标';
+                    container.setAttribute('data-starred', next ? '1' : '0');
+                    if (row) row.classList.toggle('is-starred', next === 1);
+                    const nameEl = row ? row.querySelector('.file-name') : null;
+                    if (nameEl) {
+                        let mark = nameEl.querySelector('.p3-star-mark');
+                        if (next === 1 && !mark) {
+                            mark = document.createElement('span');
+                            mark.className = 'p3-star-mark';
+                            mark.setAttribute('aria-label', '已加星标');
+                            mark.textContent = '★';
+                            nameEl.insertBefore(mark, nameEl.firstChild);
+                        } else if (next === 0 && mark) {
+                            mark.remove();
+                        }
+                    }
+                    csdToast(next ? '已设为星标。' : '已取消星标。', 'success');
+                    csdBusy(button, false);
+                })
+                .catch(function () {
+                    csdToast('网络异常，星标设置未保存，请稍后重试。', 'error');
+                    csdBusy(button, false);
                 });
-            }
-        })
-        .catch(error => {
-            Swal.fire({
-                title: '操作失败',
-                text: '网络异常，请稍后重试。',
-                icon: 'error'
-
-            });
         });
+    });
+});
+function changefolderorfileinfolder(ido, idt, opinionwhat,opinionwhat2, trigger) {
+    csdBusy(trigger, true);
+    csdEnsureToken().then(function (token) {
+        if (!token) { csdToast('登录状态已失效，请重新登录后操作。', 'warning'); csdBusy(trigger, false); return; }
+        fetch('/apicommand/updatefolder/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                token: token,
+                opinion: opinionwhat,
+                id1: ido,
+                id2: idt,
+                id3: opinionwhat2
+            })
+        })
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok && data.success === undefined) data.success = false;
+                    return data;
+                });
+            })
+            .then(function (data) {
+                if (data.success) {
+                    csdToast('存放位置已更新。', 'success');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                } else {
+                    csdToast('移动未完成，请稍后重试。', 'error');
+                    csdBusy(trigger, false);
+                }
+            })
+            .catch(function () {
+                csdToast('网络异常，移动未完成，请稍后重试。', 'error');
+                csdBusy(trigger, false);
+            });
+    });
 }
 document.addEventListener("DOMContentLoaded", () => {
     const fileList = document.querySelector(".file-list");
@@ -618,7 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
             item.classList.remove("over");
             if (draggedItem !== item) {
                 if (item.classList.contains('file-name-container') || draggedItem.classList.contains('file-back')) {
-                    Qmsg.error('不能移动到文件内');
+                    csdToast('不能移动到文件内。', 'warning');
                     return;
                 }
                 var opinion = null;
@@ -638,17 +681,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
                 const draggedItemDataId = draggedItem.getAttribute('data-fileid');
                 const dropItemDataId = item.getAttribute('data-fileid');
-                Swal.fire({
-                    title: '确定要移动吗？',
-                    text: "这将更改文件的位置",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#3085d6',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: '确认移动'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        changefolderorfileinfolder(draggedItemDataId, dropItemDataId, opinion, opinion2);
+                UI.confirm({
+                    title: '移动条目',
+                    message: '确认更改该条目的存放位置？',
+                    confirmText: '确认移动'
+                }).then(function (ok) {
+                    if (ok) {
+                        changefolderorfileinfolder(draggedItemDataId, dropItemDataId, opinion, opinion2, item);
                     }
                 });
             }

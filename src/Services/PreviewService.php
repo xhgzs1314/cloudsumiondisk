@@ -55,6 +55,9 @@ final class PreviewService
             if (!ShareService::isLinkUnlocked($shareToken, $link['row'])) {
                 return ['ok' => false, 'status' => 403, 'error' => '该分享需要访问密码'];
             }
+            if (!ShareService::linkAccessAllowed($link['row'], $viewerUid)) {
+                return ['ok' => false, 'status' => 403, 'error' => '该分享仅向已登录用户开放'];
+            }
             if (!ShareService::linkAllowsFile($link['row'], $file)) {
                 return ['ok' => false, 'status' => 403, 'error' => '文件不在该分享范围内'];
             }
@@ -65,6 +68,9 @@ final class PreviewService
             }
             if (!ShareService::isUnlocked($spaceToken, $pageData)) {
                 return ['ok' => false, 'status' => 403, 'error' => '分享空间尚未解锁'];
+            }
+            if (($pageData['allow_preview'] ?? true) === false) {
+                return ['ok' => false, 'status' => 403, 'error' => '分享空间未开放在线预览'];
             }
             if ((string)($file['froms'] ?? '') !== (string)$pageData['uid']) {
                 return ['ok' => false, 'status' => 403, 'error' => '无权预览该文件'];

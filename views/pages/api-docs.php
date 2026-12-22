@@ -28,8 +28,8 @@
           <p class="ui-muted ui-text-sm" style="margin-top:4px">使用用户名 + 登录密码进行 HTTP Basic 认证；仅能访问自己的目录树，支持 <code>OPTIONS</code> / <code>PROPFIND</code> / <code>GET</code> / <code>HEAD</code> / <code>PUT</code> / <code>DELETE</code> / <code>MKCOL</code> / <code>COPY</code> / <code>MOVE</code> / <code>LOCK</code> / <code>UNLOCK</code>。</p>
         </div>
         <div>
-          <strong>分享链接密码</strong>
-          <p class="ui-muted ui-text-sm" style="margin-top:4px">带密码的分享链接（<code>/shared/&lt;token&gt;</code>）需在表单提交访问密码（含 CSRF 字段）解锁后才可查看、预览与按权限下载。</p>
+          <strong>分享链接密码与开放对象</strong>
+          <p class="ui-muted ui-text-sm" style="margin-top:4px">带密码的分享链接（<code>/shared/&lt;token&gt;</code>）需在表单提交访问密码（含 CSRF 字段）解锁后才可查看、预览与按权限下载。开放对象为仅登录用户时，查看、预览、代理下载与租约下载均需已登录控制台会话。</p>
         </div>
       </div>
     </section>
@@ -96,8 +96,9 @@
             <tr><td class="ui-nowrap"><code>/apicommand/getinfo/</code></td><td>获取用户配额或单个文件信息</td><td><code>token, types(user|file), fileid?</code></td><td><code>data</code> 对象</td></tr>
             <tr><td class="ui-nowrap"><code>/apicommand/delete/</code></td><td>删除文件（移入回收站，30 天可恢复）</td><td><code>token, fileid</code></td><td><code>success</code></td></tr>
             <tr><td class="ui-nowrap"><code>/apicommand/deletedic/</code></td><td>删除卷宗（含子树，移入回收站）</td><td><code>token, myid</code></td><td><code>success</code></td></tr>
-            <tr><td class="ui-nowrap"><code>/apicommand/update/</code></td><td>重命名 / 修改提取码 / 标签</td><td><code>token, fileid, newname, newpwd?, tags?</code></td><td><code>success</code></td></tr>
+            <tr><td class="ui-nowrap"><code>/apicommand/update/</code></td><td>重命名 / 修改提取码 / 标签 / 个人备注 / 星标 / 公告空间展示</td><td><code>token, fileid, newname, newpwd?, tags?, remark?, starred?, hide_in_space?</code></td><td><code>success</code></td></tr>
             <tr><td class="ui-nowrap"><code>/apicommand/updatetags/</code></td><td>只更新标签（最多 10 个，逗号分隔）</td><td><code>token, fileid, tags</code></td><td><code>success</code></td></tr>
+            <tr><td class="ui-nowrap"><code>/apicommand/starfile/</code></td><td>只切换文件星标</td><td><code>token, fileid, starred(0|1)</code></td><td><code>success</code></td></tr>
             <tr><td class="ui-nowrap"><code>/apicommand/updatefolder/</code></td><td>移动文件/目录</td><td><code>token, opinion(fi|fo|fl), id1, id2, id3?</code></td><td><code>success</code></td></tr>
             <tr><td class="ui-nowrap"><code>/apicommand/updatefoldername/</code></td><td>重命名卷宗（可选图标）</td><td><code>token, fileid, newname, icon?</code></td><td><code>success</code></td></tr>
             <tr><td class="ui-nowrap"><code>/apicommand/updatefoldericon/</code></td><td>只更新卷宗图标</td><td><code>token, fileid, icon</code></td><td><code>success</code></td></tr>
@@ -142,7 +143,7 @@
           <p class="ui-muted ui-text-sm">用于大文件与限速场景：控制面返回短时有效的分片下载地址和建议等待时间，文件字节由存储服务直接提供；客户端按分片顺序拉取，不在一次请求中等待限速结束。控制台、分享空间与分享链接的下载均可使用该接口；本地存储文件会返回代理地址。</p>
           <ul class="announcement-list">
             <li>首次（控制台/分享空间文件）：<code>id=&lt;加密文件ID&gt;&amp;pwd=&lt;提取码&gt;</code>（复用 <code>/files/</code> 的提取码/访客次数/流量计费校验）；返回 <code>ticket</code></li>
-            <li>首次（分享链接）：<code>share=&lt;链接token&gt;</code>（目录链接再传 <code>file=&lt;加密文件ID&gt;</code>），校验有效期/撤销/访问密码/下载权限/文件范围；续租时服务端重新校验链接状态</li>
+            <li>首次（分享链接）：<code>share=&lt;链接token&gt;</code>（目录或多对象链接再传 <code>file=&lt;加密文件ID&gt;</code>），校验有效期/撤销/访问密码/开放对象/下载权限/文件范围；续租时服务端重新校验链接状态</li>
             <li>续租：<code>ticket=&lt;票据&gt;&amp;offset=&lt;下一字节偏移&gt;</code>；返回 <code>leases[{offset,end,bytes,range,url,expires_at}]</code> 与 <code>wait_ms</code>、<code>eof</code>、滚动新 <code>ticket</code>、<code>hi</code>、<code>granted</code></li>
             <li>票据约束：票据与签发主体绑定，跨主体使用或签名不匹配返回 401；<code>offset</code> 必须等于上一次响应中的 <code>hi</code>，重复或跳跃使用返回 409；<code>granted/max_bytes</code> 限制累计取阅量，<code>max_renew</code> 限制续租次数；票据 10 分钟滑动有效，每次成功后顺延；下载地址 60 秒有效</li>
             <li>客户端对 <code>url</code> 发起 GET 时必须携带与 <code>range</code> 完全一致的 <code>Range</code> 头，省略、扩大或缩小范围均返回 403；下载完成再以响应中的 <code>leases[0].end+1</code> 为 <code>offset</code>、以响应中的 <code>ticket</code> 续租</li>
@@ -196,15 +197,16 @@
     </section>
 
     <section class="dossier" id="share">
-      <div class="section-head"><span class="section-head__num">05</span><h2>分享链接（有效期 / 权限 / 撤销）</h2></div>
+      <div class="section-head"><span class="section-head__num">05</span><h2>分享链接（多对象 / 开放对象 / 有效期 / 权限 / 撤销）</h2></div>
       <div class="ui-table-wrap" style="margin-top:var(--space-4)">
         <table class="ui-table">
           <thead><tr><th scope="col">操作 / 路由</th><th scope="col">鉴权</th><th scope="col">说明</th></tr></thead>
           <tbody>
-            <tr><td class="ui-nowrap"><code>POST /console/sharelinks.php</code></td><td>控制台会话 + CSRF</td><td>创建链接：<code>resource_type(file|dir), resource_id, expires_in(0|1|7|30 天), permission(view|download), password?</code></td></tr>
+            <tr><td class="ui-nowrap"><code>POST /console/sharelinks.php</code></td><td>控制台会话 + CSRF</td><td>创建链接：单对象传 <code>resource_type(file|dir), resource_id</code>；批量传 <code>items[{resource_type,resource_id}]</code>；参数 <code>audience(public|login), expires_in(0|1|7|30 天), permission(view|download), password?</code></td></tr>
+            <tr><td class="ui-nowrap"><code>POST /console/sharelink/update.php</code></td><td>控制台会话 + CSRF</td><td>调整已有链接：<code>id</code> 与 <code>audience, permission, expires_in, password?</code>（留空保持原密码）、<code>clear_password?</code>（清除密码）；未传字段保持不变</td></tr>
             <tr><td class="ui-nowrap"><code>POST /console/sharelink/revoke.php</code></td><td>控制台会话 + CSRF</td><td>撤销链接：<code>id</code>；撤销后立即失效</td></tr>
-            <tr><td class="ui-nowrap"><code>GET /shared/&lt;token&gt;</code></td><td>公开 / 访问密码</td><td>落地页：展示有效期、权限与清单；过期/撤销返回友好状态页</td></tr>
-            <tr><td class="ui-nowrap"><code>GET /shared/&lt;token&gt;/download</code></td><td>公开 / 访问密码</td><td>仅 <code>permission=download</code> 且已解锁时可用；目录链接需 <code>file=&lt;加密ID&gt;</code></td></tr>
+            <tr><td class="ui-nowrap"><code>GET /shared/&lt;token&gt;</code></td><td>公开或仅登录 / 访问密码</td><td>落地页：展示有效期、开放对象、权限与清单；过期/撤销/需登录返回友好状态页</td></tr>
+            <tr><td class="ui-nowrap"><code>GET /shared/&lt;token&gt;/download</code></td><td>公开或仅登录 / 访问密码</td><td>仅 <code>permission=download</code> 且已解锁、满足开放对象时可用；目录或多对象链接需 <code>file=&lt;加密ID&gt;</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -290,7 +292,7 @@ GET /files/lease.php?id=ENC_ID&amp;pwd=
 GET leases[0].url  (Header: Range: bytes=0-1048575)
 GET /files/lease.php?ticket=TICKET&amp;offset=1048576
 
-# 分享链接租约（目录链接再加 &amp;file=ENC_FILE_ID）
+# 分享链接租约（目录或多对象链接再加 &amp;file=ENC_FILE_ID）
 GET /files/lease.php?share=TOKEN&amp;offset=0</code></pre>
         </div>
       </div>

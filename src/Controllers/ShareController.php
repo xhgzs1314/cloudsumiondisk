@@ -73,7 +73,7 @@ final class ShareController extends Controller
             'pageTitle' => $pageData['title'] . ' · 共享卷宗',
             'brandName' => $pageData['head'],
             'brandSub' => 'SHARED DOSSIER',
-            'footerBrand' => '云岚档案局 · SHARED DOSSIER',
+            'footerBrand' => $pageData['footer'] !== '' ? $pageData['footer'] : ($pageData['head'] . ' · SHARED DOSSIER'),
             'headerHtml' => $headerHtml,
             'bodyClass' => 'ui-page',
             'pageData' => $pageData,
@@ -141,6 +141,15 @@ final class ShareController extends Controller
             return;
         }
         $row = $resolved['row'];
+        if (!ShareService::linkAccessAllowed($row, $viewer['uid'])) {
+            $this->view('share/link', array_merge($base, [
+                'state' => 'login_required',
+                'requires_password' => false,
+                'name' => (string)($resolved['name'] ?? '共享链接'),
+                'message' => '该分享仅向已登录用户开放，请先登录后查看。',
+            ]), 'public');
+            return;
+        }
         if (ShareService::linkRequiresPassword($row) && !ShareService::isLinkUnlocked($token, $row)) {
             $error = '';
             if ($request->isPost() && $request->post('link_password') !== null) {
@@ -205,6 +214,10 @@ final class ShareController extends Controller
             $this->notice($message, '/', 'error');
         }
         $row = $resolved['row'];
+        $viewerUid = Session::consoleUid();
+        if (!ShareService::linkAccessAllowed($row, $viewerUid)) {
+            $this->notice('该分享仅向已登录用户开放，请先登录。', '/shared/' . $token, 'error');
+        }
         if (ShareService::linkRequiresPassword($row) && !ShareService::isLinkUnlocked($token, $row)) {
             $this->notice('该分享需要访问密码，请先输入密码。', '/shared/' . $token, 'error');
         }
@@ -229,7 +242,6 @@ final class ShareController extends Controller
         if (!ShareService::linkAllowsFile($row, $file)) {
             $this->notice('文件不在该分享范围内。', '/shared/' . $token, 'error');
         }
-        $viewerUid = Session::consoleUid();
         if (session_status() === PHP_SESSION_ACTIVE) {
             Session::writeClose();
         }

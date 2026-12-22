@@ -90,3 +90,48 @@ select.p3-select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--b
   select.p3-select { max-width: 100%; }
   .file-toolbar { flex-wrap: wrap; }
 }
+
+/* ---------- 文件个性化与批量分享选择 ---------- */
+.p3-object-picker {
+  max-height: 280px;
+  overflow-y: auto;
+  margin-top: var(--space-3);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-1);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.p3-pick-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font-size: 13px;
+  min-width: 0;
+}
+.p3-pick-item:hover { background: var(--surface-2); }
+.p3-pick-item:focus-within { border-color: var(--accent); }
+.p3-pick-item[hidden] { display: none; }
+.p3-pick-item > .ui-truncate { flex: 1 1 120px; min-width: 0; }
+.p3-share-pick { width: 16px; height: 16px; accent-color: var(--accent-strong); flex: 0 0 auto; }
+.p3-pick-kind {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.p3-object-empty { padding: var(--space-4); text-align: center; }
+.p3-star-btn { color: var(--accent-strong); min-width: 34px; }
+.p3-star-mark { color: var(--accent-strong); margin-right: 4px; }
+.p3-remark { display: block; margin-top: 2px; color: var(--text-2); white-space: normal; word-break: break-word; }
+.file-item.is-starred { box-shadow: inset 3px 0 0 var(--accent); }

@@ -39,7 +39,7 @@ final class FileService
         return ['folders' => $folders, 'files' => $files];
     }
 
-    public static function updateFileMeta(string $uid, string $encFileId, string $newName, string $newPwd, ?string $tags = null, ?int $hideInSpace = null): array
+    public static function updateFileMeta(string $uid, string $encFileId, string $newName, string $newPwd, ?string $tags = null, ?int $hideInSpace = null, ?string $remark = null, ?int $starred = null): array
     {
         $fileId = Crypto::decodeId($encFileId);
         $newName = trim($newName);
@@ -61,9 +61,49 @@ final class FileService
             }
             $normalizedTags = $tagResult['tags'];
         }
-        $ok = (new FileRepository())->updateMeta($uid, $fileId, $newName, $newPwd, $normalizedTags, $hideInSpace);
+        $normalizedRemark = null;
+        if ($remark !== null) {
+            $normalizedRemark = self::normalizeRemark($remark);
+            if ($normalizedRemark === null) {
+                return ['success' => false, 'message' => 'error: invalid remark'];
+            }
+        }
+        $ok = (new FileRepository())->updateMeta($uid, $fileId, $newName, $newPwd, $normalizedTags, $hideInSpace, $normalizedRemark, $starred);
         if ($ok) {
-            AuditService::record('file_update', 'file', $fileId, $uid, 'name=' . $newName . ($normalizedTags !== null ? ' tags=' . $normalizedTags : '') . ($hideInSpace !== null ? ' hide_in_space=' . $hideInSpace : ''));
+            AuditService::record(
+                'file_update',
+                'file',
+                $fileId,
+                $uid,
+                'name=' . $newName
+                    . ($normalizedTags !== null ? ' tags=' . $normalizedTags : '')
+                    . ($hideInSpace !== null ? ' hide_in_space=' . $hideInSpace : '')
+                    . ($starred !== null ? ' starred=' . ($starred ? 1 : 0) : '')
+                    . ($normalizedRemark !== null ? ' remark=' . mb_substr($normalizedRemark, 0, 40, 'UTF-8') : '')
+            );
+        }
+        return ['success' => $ok, 'message' => $ok ? 'success' : 'error: failed to update'];
+    }
+
+    /** 文件备注：单行文本，最多 200 字，去除换行；非法控制字符返回 null。 */
+    public static function normalizeRemark(string $remark): ?string
+    {
+        $remark = trim(preg_replace('/[\r\n\t]+/u', ' ', $remark) ?? '');
+        if (mb_strlen($remark) > 200 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $remark)) {
+            return null;
+        }
+        return $remark;
+    }
+
+    public static function updateFileStarred(string $uid, string $encFileId, int $starred): array
+    {
+        $fileId = Crypto::decodeId($encFileId);
+        if ($fileId === '') {
+            return ['success' => false, 'message' => 'error: file not found'];
+        }
+        $ok = (new FileRepository())->updateStarred($uid, $fileId, $starred ? 1 : 0);
+        if ($ok) {
+            AuditService::record('file_star_update', 'file', $fileId, $uid, 'starred=' . ($starred ? 1 : 0));
         }
         return ['success' => $ok, 'message' => $ok ? 'success' : 'error: failed to update'];
     }
