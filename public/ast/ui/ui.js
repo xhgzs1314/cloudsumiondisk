@@ -289,12 +289,20 @@
     if (backdrop) backdrop.addEventListener('click', function () { shell.setAttribute('data-sidebar-open', 'false'); });
   }
 
+  function initSwalDefaults() {
+    if (!global.Swal || typeof global.Swal.mixin !== 'function' || global.Swal.__cnDefaults) return;
+    var localized = global.Swal.mixin({ confirmButtonText: '确定', cancelButtonText: '取消' });
+    global.Swal.fire = localized.fire.bind(localized);
+    global.Swal.__cnDefaults = true;
+  }
+
   function init() {
     initTheme();
     initA11y();
     initKeyboard();
     initSidebar();
     initPostLinks();
+    initSwalDefaults();
     var lang = safeStorageGet(LANG_KEY) || (global.navigator ? global.navigator.language.split('-')[0] : 'en') || 'en';
     document.documentElement.setAttribute('lang', lang);
   }

@@ -46,19 +46,19 @@ $remainingGb = max(0.0, (float)($rateBg ?? 0) - (float)($ratedBg ?? 0));
               if (!response.ok) throw new Error('Network response was not ok');
               return response.json();
             }).then(data => {
-              if (data.success) Swal.fire('签到成功', data.message, 'success').then(() => window.location.reload());
-              else Swal.fire('签到失败', '签到失败：' + data.message, 'error');
+              if (data.success) Swal.fire('签到成功', '今日签到已完成。', 'success').then(() => window.location.reload());
+              else Swal.fire('签到失败', '签到未完成，请稍后重试。', 'error');
             }).catch(() => {
               Swal.fire('网络错误', '无法连接到服务器，请稍后再试。', 'error');
             });
           }
           function lunder_neworold_getprize() {
             Swal.fire({
-              title: '签到', text: '你确定要签到吗?', icon: 'question',
-              showCancelButton: true, confirmButtonText: '是的，我要签到!', cancelButtonText: '算了，还是不签了'
+              title: '签到', text: '确认今日签到？', icon: 'question',
+              showCancelButton: true, confirmButtonText: '确认签到', cancelButtonText: '取消'
             }).then((result) => {
               if (result.isConfirmed) qdlunder_api_get_fetch();
-              else if (result.dismiss === Swal.DismissReason.cancel) Swal.fire('已取消', '你没有完成签到。', 'info');
+              else if (result.dismiss === Swal.DismissReason.cancel) Swal.fire('已取消', '本次未签到。', 'info');
             });
           }
         </script>

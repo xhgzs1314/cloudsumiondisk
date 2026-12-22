@@ -183,7 +183,7 @@ function makeContent(size) {
     const monitorHtml = await monitorPage.content();
     check('运行监控页可访问且包含关键区块',
       monitorResp.status() === 200 && monitorHtml.includes('运行监控') && monitorHtml.includes('告警规则')
-      && monitorHtml.includes('支付通知失败') && monitorHtml.includes('队列状态与死信') && monitorHtml.includes('5xx 路由排行'),
+      && monitorHtml.includes('支付通知失败') && monitorHtml.includes('后台任务状态') && monitorHtml.includes('异常请求分布'),
       'status=' + monitorResp.status());
     check('运行监控页无脚本错误', monitorErrors.length === 0, monitorErrors.join(' | '));
     const jsonResp = await adminCtx.request.get(BASE + '/admin/monitor.php?window=15&format=json');

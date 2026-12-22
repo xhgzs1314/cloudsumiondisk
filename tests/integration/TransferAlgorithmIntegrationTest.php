@@ -299,6 +299,42 @@ final class TransferAlgorithmIntegrationTest extends TestCase
         $this->assertSame((string)($next + 4096), (string)RedisClient::connection()->get($progressKey));
     }
 
+    public function testRenewCapFollowsTicketDeclarationInsteadOfFixed600(): void
+    {
+        // 100 MB 文件的合法续租上限远大于 600，审计不得按固定阈值误报。
+        $expected = DownloadLeaseService::maxRenewFor(104857600);
+        $this->assertGreaterThan(DownloadLeaseService::MAX_RENEW, $expected);
+        $this->assertSame($expected, DownloadLeaseService::renewCapOf([
+            'size' => 104857600, 'max_renew' => $expected,
+        ]));
+        $this->assertSame(9999, DownloadLeaseService::renewCapOf([
+            'size' => 10, 'max_renew' => 9999,
+        ]));
+        $this->assertSame($expected, DownloadLeaseService::renewCapOf(['size' => 104857600]));
+    }
+
+    public function testLeaseGrantFailsClosedWhenRedisUnavailable(): void
+    {
+        $previousPort = getenv('CLOUD_REDIS_PORT');
+        putenv('CLOUD_REDIS_PORT=1');
+        RedisClient::reset();
+        try {
+            $result = DownloadLeaseService::consumeLeaseGrant(
+                'csd:dl:prog:unavailable', '', 1024, 4096, 4096, 1024, 0, true, 1000, 60
+            );
+            $this->assertTrue($result['unavailable']);
+            $this->assertFalse($result['conflict']);
+            $this->assertSame(0, $result['grant']);
+        } finally {
+            if ($previousPort === false) {
+                putenv('CLOUD_REDIS_PORT');
+            } else {
+                putenv('CLOUD_REDIS_PORT=' . $previousPort);
+            }
+            RedisClient::reset();
+        }
+    }
+
     public function testCleanupUploadsJobRemovesExpiredStaleSession(): void
     {
         $redis = RedisClient::connection();

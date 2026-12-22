@@ -56,7 +56,7 @@ final class Settings
         $all = self::all();
         $all[$section] = $values;
         $file = self::file();
-        $content = "<?php\n/**\n * 站点运行配置（P2 A-02/A-06 结构化写入）\n */\nreturn "
+        $content = "<?php\n/**\n * 站点运行配置\n */\nreturn "
             . var_export($all, true) . ";\n";
         $tmp = $file . '.tmp.' . bin2hex(random_bytes(4));
         if (file_put_contents($tmp, $content, LOCK_EX) === false) {

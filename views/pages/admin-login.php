@@ -33,9 +33,8 @@
               <div class="ui-alert ui-alert--warning">
                 <div>
                   <strong>邮箱验证 · <span id="expirationdate">30s</span></strong>
-                  <p class="ui-text-sm" style="margin-top:6px">向指定邮箱发送主题为 auth-login 的邮件完成验证。</p>
-                  <p class="ui-text-sm" style="margin-top:6px">接收邮箱：<?= e($smtpUser ?? '') ?></p>
-                  <p class="ui-text-sm" style="margin-top:6px">验证码：<code id="feaksnewcon"><?= e($xFeaks ?? '') ?></code></p>
+                  <p class="ui-text-sm" style="margin-top:6px">验证口令每分钟更新，请在有效期内完成验证。</p>
+                  <p class="ui-text-sm" style="margin-top:6px">验证口令：<code id="feaksnewcon"><?= e($xFeaks ?? '') ?></code></p>
                 </div>
               </div>
               <button class="ui-btn ui-btn--block" type="button" id="check-mailauth">验证</button>
@@ -49,15 +48,26 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const url = new URL(window.location.href);
+      const messages = {
+        'ok': '验证成功，请使用账号登录。',
+        'too many attempts': '尝试次数过多，请稍后再试。',
+        'Username or password is empty.': '请输入账号和密码。',
+        'Username or password is incorrect.': '账号或密码不正确。',
+        'IMAP extension is not enabled': '邮箱验证暂不可用，请使用账号登录。',
+        'Unable to connect to mail server': '邮箱验证暂不可用，请稍后重试。',
+        'No eligible messages were found': '未收到验证邮件，请稍后重试。',
+        'Validation failed': '验证未通过，请重新获取口令。',
+        'Verification successful': '验证成功，请使用账号登录。'
+      };
       if (url.searchParams.has('message')) {
         const message = url.searchParams.get('message');
         if (message === 'ok') {
-          Swal.fire('success', 'Verification successful, you can now log in!', 'success');
+          Swal.fire('提示', messages['ok'], 'success');
         } else {
-          Swal.fire('error', message, 'error');
+          Swal.fire('提示', messages[message] || '登录未完成，请重试。', 'error');
         }
       } else if (!<?= !empty($imapPlugin) ? 'true' : 'false' ?>) {
-        Swal.fire('note', "You need to install and enable the IMAP extension before you can log in with your email address!", 'info');
+        Swal.fire('提示', '邮箱验证暂不可用，请使用账号登录。', 'info');
       }
       const tabs = document.querySelectorAll('.tab-item');
       const passwordForm = document.querySelector('.password');
@@ -121,7 +131,7 @@
       if (currentMinute !== lastMinute && currentSeconds === 0) {
         lastMinute = currentMinute;
         const codeEl = document.getElementById('feaksnewcon');
-        if (codeEl) codeEl.textContent = 'The content of the email is banned, please refresh the page';
+        if (codeEl) codeEl.textContent = '口令已更新，请刷新页面';
       }
     }
     setInterval(updatetimeexpr, 1000);

@@ -1,4 +1,7 @@
 <?php
+/**
+ * 站点运行配置
+ */
 return array (
   'redis_pz' => 
   array (

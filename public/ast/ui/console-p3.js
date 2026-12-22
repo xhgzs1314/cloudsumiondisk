@@ -20,7 +20,7 @@
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (!response.ok && data && data.success === undefined) {
           data.success = false;
-          data.message = data.message || ('HTTP ' + response.status);
+          data.message = data.message || '请求未完成，请稍后重试。';
         }
         return data;
       });
@@ -84,10 +84,10 @@
             if (!ok) return;
             postJson('/console/batch.php', { action: 'move', file_ids: sel.files, dir_ids: sel.dirs, target: target })
               .then(function (data) {
-                toast(data.message || (data.success ? '已移动' : '移动失败'), data.success ? 'success' : 'error');
+                toast(data.success ? '已移动' : '移动失败，请稍后重试。', data.success ? 'success' : 'error');
                 if (data.success) setTimeout(function () { window.location.reload(); }, 700);
               })
-              .catch(function (err) { toast(err.message || '网络错误', 'error'); });
+              .catch(function () { toast('网络异常，请稍后重试。', 'error'); });
           });
           return;
         }
@@ -101,29 +101,29 @@
             if (!ok) return;
             postJson('/console/batch.php', { action: 'delete', file_ids: sel.files, dir_ids: sel.dirs })
               .then(function (data) {
-                toast(data.message || (data.success ? '已移入回收站' : '删除失败'), data.success ? 'success' : 'error');
+                toast(data.success ? '已移入回收站' : '删除失败，请稍后重试。', data.success ? 'success' : 'error');
                 if (data.success) setTimeout(function () { window.location.reload(); }, 700);
               })
-              .catch(function (err) { toast(err.message || '网络错误', 'error'); });
+              .catch(function () { toast('网络异常，请稍后重试。', 'error'); });
           });
           return;
         }
         if (action === 'download') {
           UI.confirm({
             title: '打包下载',
-            message: '服务端将在队列中打包选中的文件，完成后自动开始下载。',
+            message: '正在准备下载，完成后将自动开始。',
             confirmText: '开始打包'
           }).then(function (ok) {
             if (!ok) return;
             postJson('/console/batch.php', { action: 'download', file_ids: sel.files, dir_ids: sel.dirs })
               .then(function (data) {
                 if (!data.success) {
-                  toast(data.message || '打包任务创建失败', 'error');
+                  toast('打包任务创建失败，请稍后重试。', 'error');
                   return;
                 }
                 pollExport(data.id, 0);
               })
-              .catch(function (err) { toast(err.message || '网络错误', 'error'); });
+              .catch(function () { toast('网络异常，请稍后重试。', 'error'); });
           });
         }
       });
@@ -137,7 +137,7 @@
         .then(function (data) {
           if (!data.ok) {
             if (window.UI) UI.loading(false);
-            toast(data.message || '打包任务失败', 'error');
+            toast('打包任务失败，请稍后重试。', 'error');
             return;
           }
           if (data.status === 'ready' && data.download) {
@@ -148,7 +148,7 @@
           }
           if (data.status === 'failed' || data.status === 'expired') {
             if (window.UI) UI.loading(false);
-            toast(data.message || '打包失败', 'error');
+            toast('打包失败，请稍后重试。', 'error');
             return;
           }
           if (attempt >= 90) {
@@ -225,8 +225,8 @@
       postJson('/console/sharelinks.php', payload)
         .then(function (data) {
           if (!data.success) {
-            if (resultEl) resultEl.textContent = data.message || '生成失败';
-            toast(data.message || '生成失败', 'error');
+            if (resultEl) resultEl.textContent = '生成失败，请稍后重试。';
+            toast('生成失败，请稍后重试。', 'error');
             return;
           }
           var url = data.data && data.data.url ? data.data.url : '';
@@ -234,9 +234,9 @@
           toast('分享链接已生成', 'success');
           setTimeout(function () { window.location.reload(); }, 900);
         })
-        .catch(function (error) {
-          if (resultEl) resultEl.textContent = error.message || '网络错误';
-          toast(error.message || '网络错误', 'error');
+        .catch(function () {
+          if (resultEl) resultEl.textContent = '网络异常，请稍后重试。';
+          toast('网络异常，请稍后重试。', 'error');
         });
     });
 
@@ -269,10 +269,10 @@
           if (!ok) return;
           postJson('/console/sharelink/revoke.php', { id: id })
             .then(function (data) {
-              toast(data.message || (data.success ? '已撤销' : '撤销失败'), data.success ? 'success' : 'error');
+              toast(data.success ? '已撤销' : '撤销失败，请稍后重试。', data.success ? 'success' : 'error');
               if (data.success) setTimeout(function () { window.location.reload(); }, 600);
             })
-            .catch(function (error) { toast(error.message || '网络错误', 'error'); });
+            .catch(function () { toast('网络异常，请稍后重试。', 'error'); });
         });
       });
     });

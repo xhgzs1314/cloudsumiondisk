@@ -3,7 +3,7 @@
           <section class="dossier dossier--accent" style="max-width:620px">
             <span class="micro-label">PASSWORD / 凭证</span>
             <h2 style="font-size:20px;margin:8px 0 var(--space-4)">修改登录密码</h2>
-            <p class="ui-muted ui-text-sm">修改成功后，当前及所有其他设备的登录会话会立即失效，全部 API 凭证（token）也会被撤销，请使用新密码重新登录。</p>
+            <p class="ui-muted ui-text-sm">修改成功后，当前及所有其他设备的登录状态会立即失效，请使用新密码重新登录。</p>
             <form class="ui-form" method="post" action="/console/changepassword.php" style="margin-top:var(--space-5)">
               <?= csrf_field() ?>
               <div class="ui-stack" style="gap:var(--space-4)">

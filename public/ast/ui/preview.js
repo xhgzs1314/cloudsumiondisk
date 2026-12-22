@@ -93,7 +93,7 @@
       img.className = 'p3-preview-media';
       img.alt = name;
       img.src = url;
-      img.addEventListener('error', function () { showError(ctx, '图片无法加载，可能文件已删除、无权限或超过 20 MB 预览上限。'); });
+      img.addEventListener('error', function () { showError(ctx, '图片无法预览，请下载后查看。'); });
       ctx.body.innerHTML = '';
       ctx.body.appendChild(img);
       return;
@@ -104,7 +104,7 @@
       video.controls = true;
       video.preload = 'metadata';
       video.src = url;
-      video.addEventListener('error', function () { showError(ctx, '视频无法播放，可能格式不支持、无权限或超过预览上限。'); });
+      video.addEventListener('error', function () { showError(ctx, '视频无法预览，请下载后查看。'); });
       ctx.body.innerHTML = '';
       ctx.body.appendChild(video);
       return;
@@ -112,7 +112,7 @@
     fetch(url, { credentials: 'same-origin' })
       .then(function (response) {
         if (!response.ok) {
-          return response.text().then(function (text) { throw new Error(text || ('HTTP ' + response.status)); });
+          return response.text().then(function () { throw new Error('文本加载失败'); });
         }
         return response.text();
       })
@@ -125,7 +125,7 @@
         ctx.body.appendChild(pre);
       })
       .catch(function (error) {
-        if (active === ctx) showError(ctx, error.message || '文本加载失败');
+        if (active === ctx) showError(ctx, '文本加载失败，请稍后重试。');
       });
   }
 

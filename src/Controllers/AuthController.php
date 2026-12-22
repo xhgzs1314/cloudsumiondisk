@@ -183,7 +183,6 @@ final class AuthController extends Controller
             'footerBrand' => '云岚档案局 · CURATOR ACCESS',
             'imapPlugin' => $imapPlugin,
             'xFeaks' => $imapPlugin ? MailService::adminLoginChallenge() : '',
-            'smtpUser' => (string)(\App\Support\Settings::value('setting_mail_array', 'smtp_user', '') ?? ''),
             'bodyClass' => 'ui-page',
         ], 'public');
     }

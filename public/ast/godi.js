@@ -36,7 +36,7 @@
     setWidth(0);
     UI.toast('开始下载：' + filename, 'info');
     if (!window.CSDTransfer) {
-      UI.toast('下载组件未加载，请刷新页面重试', 'error');
+      UI.toast('下载暂不可用，请稍后重试。', 'error');
       return;
     }
     window.CSDTransfer.download({
@@ -49,7 +49,7 @@
       setWidth(100);
       UI.toast('下载完成', 'success');
     }).catch(function (error) {
-      UI.toast(error && error.message ? error.message : '下载失败', 'error');
+      UI.toast('下载未完成，请稍后重试。', 'error');
     });
   }
 
@@ -99,7 +99,7 @@
               })
             }).then(function (r) { return r.json(); })
               .then(function (data) { UI.toast(data.success ? '举报提交成功' : '举报提交失败', data.success ? 'success' : 'error'); })
-              .catch(function (error) { UI.toast(error.message || '举报失败', 'error'); });
+              .catch(function () { UI.toast('举报失败，请稍后重试。', 'error'); });
           });
       });
     });

@@ -42,7 +42,7 @@
       <div class="stat"><div class="stat__value">14</div><div class="stat__label">在册档案</div><div class="stat__sub">持续增补中</div></div>
       <div class="stat"><div class="stat__value">04</div><div class="stat__label">分类卷宗</div><div class="stat__sub">项目 · 设计 · 影音 · 备份</div></div>
       <div class="stat"><div class="stat__value">7×24</div><div class="stat__label">值守时间</div><div class="stat__sub">随时取阅</div></div>
-      <div class="stat"><div class="stat__value">1:1</div><div class="stat__label">云端镜像</div><div class="stat__sub">本地与对象存储</div></div>
+      <div class="stat"><div class="stat__value">1:1</div><div class="stat__label">云端镜像</div><div class="stat__sub">多端同步存储</div></div>
     </section>
 
     <section class="ui-section" id="practice" style="margin-top:var(--space-16)" aria-labelledby="practice-title">
@@ -55,12 +55,12 @@
         <article class="entry dossier" data-index="01">
           <div class="ui-feature__icon" aria-hidden="true">↑</div>
           <h3>归档</h3>
-          <p>分片上传与断点续传，大文件也能稳稳落下。目录按卷宗整理，名称即索引。</p>
+          <p>大文件支持上传与断点续传。目录按卷宗整理，名称即索引。</p>
         </article>
         <article class="entry dossier" data-index="02">
           <div class="ui-feature__icon" aria-hidden="true">↔</div>
           <h3>流转</h3>
-          <p>容量、流量与下载次数在同一面板里对账。限速档位清楚标明，不做暗账。</p>
+          <p>容量、流量与下载次数在同一面板中查看，用量清晰可查。</p>
         </article>
         <article class="entry dossier" data-index="03">
           <div class="ui-feature__icon" aria-hidden="true">↗</div>

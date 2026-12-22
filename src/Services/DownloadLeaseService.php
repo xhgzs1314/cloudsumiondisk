@@ -147,7 +147,9 @@ LUA;
 
     /**
      * 第七轮：原子授权（进度校验 + 令牌桶消费 + hi 推进一次完成）。
-     * @return array{conflict:bool,grant:int,wait_ms:int}
+     * Redis 不可用时返回 unavailable=true，交由调用方转换为受控响应，
+     * 避免连接异常穿透为未捕获异常并产生 500；此时不签发任何区间，保持速率与进度约束。
+     * @return array{conflict:bool,grant:int,wait_ms:int,unavailable:bool}
      */
     public static function consumeLeaseGrant(
         string $progressKey,
@@ -161,27 +163,33 @@ LUA;
         int $nowMs,
         int $ttl = 7200
     ): array {
-        $redis = RedisClient::connection();
-        $result = $redis->eval(self::LEASE_GRANT_LUA, [
-            $progressKey,
-            $bucketKey,
-            (string)$nowMs,
-            (string)max(1, $rateBps),
-            (string)max(1, $burstBytes),
-            (string)max(1, $desiredBytes),
-            (string)max(1, $minGrantBytes),
-            (string)$ttl,
-            (string)$offset,
-            (string)$ttl,
-            $unlimited ? '1' : '0',
-        ], 2);
+        try {
+            $redis = RedisClient::connection();
+            $result = $redis->eval(self::LEASE_GRANT_LUA, [
+                $progressKey,
+                $bucketKey,
+                (string)$nowMs,
+                (string)max(1, $rateBps),
+                (string)max(1, $burstBytes),
+                (string)max(1, $desiredBytes),
+                (string)max(1, $minGrantBytes),
+                (string)$ttl,
+                (string)$offset,
+                (string)$ttl,
+                $unlimited ? '1' : '0',
+            ], 2);
+        } catch (\Throwable $e) {
+            \App\Support\Logger::error('lease grant unavailable: ' . $e->getMessage());
+            return ['conflict' => false, 'grant' => 0, 'wait_ms' => 1000, 'unavailable' => true];
+        }
         if (!is_array($result) || count($result) < 3) {
-            return ['conflict' => false, 'grant' => 0, 'wait_ms' => 100];
+            return ['conflict' => false, 'grant' => 0, 'wait_ms' => 100, 'unavailable' => true];
         }
         return [
             'conflict' => (int)$result[0] === 2,
             'grant' => (int)$result[1],
             'wait_ms' => (int)$result[2],
+            'unavailable' => false,
         ];
     }
 
@@ -309,10 +317,20 @@ LUA;
         ];
     }
 
-    /** 续租上限按最小发放粒度估算，慢速档位大文件也不会中途被硬拒。 */
+    /** 续租下限按最小发放粒度估算，慢速档位大文件也不会中途被硬拒。 */
     public static function maxRenewFor(int $size): int
     {
         return max(self::MAX_RENEW, (int)ceil($size / 16384) + 100);
+    }
+
+    /**
+     * 续租上限以票据签发时写入的 max_renew 为准；缺字段时按文件大小回算。
+     * 不再用固定 600 判定，避免大文件在慢速档位下产生成百上千条假异常审计。
+     */
+    public static function renewCapOf(array $payload): int
+    {
+        $cap = (int)($payload['max_renew'] ?? 0);
+        return $cap > 0 ? $cap : self::maxRenewFor((int)($payload['size'] ?? 0));
     }
 
     /** @return array{status:int,json:array<string,mixed>}|null */
@@ -342,13 +360,13 @@ LUA;
                 'kind=bind_change jti=' . (string)($payload['jti'] ?? '')
             );
         }
-        if ((int)($payload['renew'] ?? 0) > self::MAX_RENEW) {
+        if ((int)($payload['renew'] ?? 0) > self::renewCapOf($payload)) {
             AuditService::record(
                 'lease_anomaly',
                 'file',
                 (string)($payload['file_id'] ?? ''),
                 $viewerUid,
-                'kind=excessive_renew jti=' . (string)($payload['jti'] ?? '')
+                'kind=excessive_renew max=' . self::renewCapOf($payload) . ' jti=' . (string)($payload['jti'] ?? '')
             );
         }
     }
@@ -396,7 +414,7 @@ LUA;
                 || !isset($payload['hi']) || !isset($payload['granted']) || !isset($payload['max_bytes'])) {
                 return ['status' => 401, 'json' => ['success' => false, 'message' => '租约票据版本过旧，请重新发起下载']];
             }
-            if ((int)($payload['renew'] ?? 0) >= (int)($payload['max_renew'] ?? self::MAX_RENEW)) {
+            if ((int)($payload['renew'] ?? 0) >= self::renewCapOf($payload)) {
                 return ['status' => 409, 'json' => ['success' => false, 'message' => '租约续租次数已达上限，请重新发起下载']];
             }
             $target = StorageManager::forRecord((string)$fileRow['asets']);
@@ -624,6 +642,9 @@ LUA;
             (int)floor(microtime(true) * 1000),
             7200
         );
+        if (!empty($consumed['unavailable'])) {
+            return ['status' => 503, 'json' => ['success' => false, 'message' => '下载服务暂时不可用，请稍后重试']];
+        }
         if ($consumed['conflict']) {
             return ['status' => 409, 'json' => ['success' => false, 'message' => '租约区间不连续', 'expected' => $hi]];
         }

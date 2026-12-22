@@ -1,6 +1,6 @@
 <?php
 /**
- * 数据库连接配置（P2 A-02/A-12 集中配置，位于 Web 根外）
+ * 数据库连接配置（ 集中配置，位于 Web 根外）
  * 环境变量 CLOUD_DB_HOST / CLOUD_DB_USER / CLOUD_DB_PASS / CLOUD_DB_NAME 优先。
  */
 return [

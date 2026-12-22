@@ -19,11 +19,11 @@
           </section>
 
           <section class="dossier">
-            <div class="dossier-sheet__head"><div><span class="micro-label">PRIVILEGES / 权益</span><h2 style="font-size:20px;margin-top:6px">成为会员的好处</h2></div></div>
+            <div class="dossier-sheet__head"><div><span class="micro-label">PRIVILEGES / 权益</span><h2 style="font-size:20px;margin-top:6px">会员权益</h2></div></div>
             <div class="benefits-container" style="margin-top:var(--space-5)">
               <article class="benefit-card"><span class="micro-label">01 / 取阅</span><h3 style="margin:8px 0">不限速下载</h3><p>更快的取阅速度，配合 1.5 倍下载流量。</p></article>
               <article class="benefit-card"><span class="micro-label">02 / 归档</span><h3 style="margin:8px 0">更大容量</h3><p>大额存储空间，手机与桌面同版互通。</p></article>
-              <article class="benefit-card"><span class="micro-label">03 / 值守</span><h3 style="margin:8px 0">全天候协助</h3><p>遇到问题随时求助，人工指导不缺席。</p></article>
+              <article class="benefit-card"><span class="micro-label">03 / 支持</span><h3 style="margin:8px 0">工作日支持</h3><p>工作日提供使用协助。</p></article>
             </div>
           </section>
 
@@ -60,7 +60,7 @@
           document.getElementById('convertiblecdkgetsvip').addEventListener('click', function() {
             const cdk = document.getElementById('redeem-code-cdk').value;
             if (cdk === '' || cdk === null) {
-              Swal.fire({ title: '错误', text: '请输入有效的CDK代码。', icon: 'error' });
+              Swal.fire({ title: '提示', text: '请输入有效的兑换码。', icon: 'error' });
               return false;
             }
             const data = { cdk: cdk, token: _encok_tokens };
@@ -70,12 +70,12 @@
               body: JSON.stringify(data)
             }).then(response => response.json()).then(data => {
               if (data.success) {
-                Swal.fire({ title: 'Success!', text: data.message, icon: 'success' });
+                Swal.fire({ title: '兑换成功', text: '会员权益已生效。', icon: 'success' });
               } else {
-                Swal.fire({ title: 'Error', text: data.message, icon: 'error' });
+                Swal.fire({ title: '兑换失败', text: '兑换码无效或已使用。', icon: 'error' });
               }
-            }).catch(error => {
-              Swal.fire({ title: 'Error', text: error.message, icon: 'error' });
+            }).catch(() => {
+              Swal.fire({ title: '兑换失败', text: '网络异常，请稍后重试。', icon: 'error' });
             });
           });
         </script>

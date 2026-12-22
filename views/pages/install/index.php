@@ -2,7 +2,7 @@
     <div class="ui-card ui-auth-card" style="text-align:center">
       <div class="seal" style="margin:0 auto var(--space-5)" aria-hidden="true">建馆</div>
       <span class="eyebrow">SETUP / 建馆</span><h1 style="font-size:26px;margin-top:8px">建馆向导</h1>
-      <p class="ui-muted" style="margin:12px 0 24px">欢迎使用 CloudSumionDisk，点击下方按钮开始安装。</p>
+      <p class="ui-muted" style="margin:12px 0 24px">请按向导完成安装配置。</p>
       <div class="ui-progress" style="margin-bottom:24px"><span id="install-progress" style="width:0"></span></div>
       <button class="ui-btn ui-btn--block" type="button" id="installBtn">开始安装</button>
       <p class="ui-muted ui-text-sm" id="status" role="status" style="margin-top:16px"></p>

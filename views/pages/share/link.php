@@ -78,7 +78,7 @@ function csd_link_size(mixed $mb): string
       <p style="margin-top:var(--space-3)">由档案主人交付查阅。<?= $canDownload ? '当前权限：在线查看与下载。' : '当前权限：仅在线查看（不开放下载）。' ?></p>
       <div class="ui-row" style="justify-content:center;margin-top:var(--space-5)">
         <span class="micro-label" style="color:rgba(246,242,233,.6)">EXPIRES <?= e($row['expires_at'] ?: '永久有效') ?></span>
-        <span class="micro-label" style="color:rgba(246,242,233,.6)"><?= !empty($row['password_hash']) ? 'PASSWORD PROTECTED' : 'NO PASSWORD' ?></span>
+        <span class="micro-label" style="color:rgba(246,242,233,.6)"><?= !empty($row['password_hash']) ? '需访问密码' : '无需密码' ?></span>
         <div class="barcode" aria-hidden="true" style="filter:invert(1)"></div>
       </div>
     </section>

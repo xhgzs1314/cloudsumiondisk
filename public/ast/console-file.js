@@ -6,8 +6,8 @@ async function handleUpload() {
     if (!status_doneupload) {
         Swal.fire({
             icon: 'error',
-            title: 'Oops...',
-            text: 'Please wait for the previous upload to complete!',
+            title: '操作未完成',
+            text: '请等待当前上传结束。',
         });
         return;
     }
@@ -18,16 +18,16 @@ async function handleUpload() {
     if (!file) {
         Swal.fire({
             icon: 'error',
-            title: 'Oops...',
-            text: 'Please select a file to upload!',
+            title: '操作未完成',
+            text: '请选择要上传的文件。',
         });
         return;
     }
     if (!window.CSDTransfer) {
         Swal.fire({
             icon: 'error',
-            title: '上传组件未加载',
-            text: '请刷新页面后重试。',
+            title: '上传暂不可用',
+            text: '请稍后重试。',
         });
         return;
     }
@@ -45,21 +45,21 @@ async function handleUpload() {
             progressBar: progressBar
         });
     } catch (error) {
-        result = { success: false, message: error && error.message ? error.message : '上传过程中发生错误' };
+        result = { success: false, message: '上传未完成，请稍后重试。' };
     }
 
     if (result && result.success) {
         if (progressBar) progressBar.style.width = '100%';
         status_doneupload = true;
         if (uploadButton) uploadButton.disabled = false;
-        Swal.fire('上传完成', '这个文件被成功上传', 'success');
+        Swal.fire('上传完成', '文件上传成功。', 'success');
         setTimeout(function () {
             window.location.reload();
         }, 2000);
         return;
     }
 
-    Swal.fire('上传失败', result && result.message ? result.message : '在上传过程中出了点小插曲呢', 'error');
+    Swal.fire('上传失败', '上传未完成，请稍后重试。', 'error');
     status_doneupload = true;
     if (uploadButton) uploadButton.disabled = false;
 }
@@ -210,7 +210,7 @@ document.addEventListener('DOMContentLoaded', function () {
     async function startDownload(fileId, filename, sizeBytes, pwd) {
         const progressBar = document.getElementById(`progressbar_${fileId}`);
         if (progressBar) progressBar.style.width = '0%';
-        if (window.Qmsg && Qmsg.success) Qmsg.success('下载中...', '请稍等一会...');
+        if (window.Qmsg && Qmsg.success) Qmsg.success('正在下载', '请稍候。');
         try {
             await window.CSDTransfer.download({
                 id: fileId,
@@ -222,7 +222,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (progressBar) progressBar.style.width = '100%';
             Swal.fire('下载完成', '文件已保存', 'success');
         } catch (error) {
-            Swal.fire('下载失败', error && error.message ? error.message : '下载失败', 'error');
+            Swal.fire('下载失败', '下载未完成，请稍后重试。', 'error');
         }
     }
     document.querySelectorAll('#download_ico_one_file').forEach(function (btn) {
@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var filename = btn.getAttribute('data-name');
             var filesizes_bytes = btn.getAttribute('data-sizes');
             if (!window.CSDTransfer) {
-                Swal.fire('下载失败', '下载组件未加载，请刷新页面重试', 'error');
+                Swal.fire('下载暂不可用', '请稍后重试。', 'error');
                 return;
             }
             UI.confirm({
@@ -312,22 +312,22 @@ function fetch_reason_report_submit(fileid) {
                     window.location.reload();
                 }, 2000);
             } else {
-                Swal.fire('Error', '删除失败，请稍后再试。' + data.message, 'error');
+                Swal.fire('操作失败', '删除未完成，请稍后重试。', 'error');
             }
         })
         .catch(error => {
-            Swal.fire('Error', '删除失败，请稍后再试。' + error, 'error');
+            Swal.fire('操作失败', '网络异常，请稍后重试。', 'error');
         });
 }
 document.querySelectorAll('#report_ico_one_file').forEach((item) => {
     item.addEventListener('click', function () {
         var userid = sessionStorage.getItem('user');
         if (userid === null || userid === undefined) {
-            Swal.fire('Error', '请先登录', 'error');
+            Swal.fire('提示', '请先登录。', 'error');
             return;
         }
         if (_session_token_encdio === null || _session_token_encdio === undefined) {
-            Swal.fire('Error', '请先登录', 'error');
+            Swal.fire('提示', '请先登录。', 'error');
             return;
         }
         const row = item.closest('.file-item');
@@ -342,7 +342,7 @@ document.querySelectorAll('#report_ico_one_file').forEach((item) => {
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
             cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
+            confirmButtonText: '确认删除'
         }).then((result) => {
             if (result.isConfirmed) {
                 fetch_reason_report_submit(file_ids_o);
@@ -373,21 +373,22 @@ function fetch_package_delete_folder(myid, folderid) {
         })
         .then(data => {
             if (data.success) {
-                Swal.fire('Deleted!', '目录已被删除。', 'success');
+                Swal.fire('删除成功', '目录已删除。', 'success');
                 setTimeout(function () { window.location.reload(); }, 2000);
             } else {
                 Swal.fire({
-                    title: 'Error!',
-                    text: data.message,
+                    title: '操作失败',
+                    text: '请稍后重试。',
                     icon: 'error'
                 });
             }
         })
         .catch(error => {
             Swal.fire({
-                title: 'Error!',
-                text: error.message,
+                title: '操作失败',
+                text: '网络异常，请稍后重试。',
                 icon: 'error'
+
             });
         });
 }
@@ -395,11 +396,11 @@ document.querySelectorAll('#report_ico_one_folder').forEach((item) => {
     item.addEventListener('click', function () {
         var userid = sessionStorage.getItem('user');
         if (userid === null || userid === undefined) {
-            Swal.fire('Error', '请先登录', 'error');
+            Swal.fire('提示', '请先登录。', 'error');
             return;
         }
         if (_session_token_encdio === null || _session_token_encdio === undefined) {
-            Swal.fire('Error', '请先登录', 'error');
+            Swal.fire('提示', '请先登录。', 'error');
             return;
         }
         const row = item.closest('.file-item');
@@ -414,7 +415,7 @@ document.querySelectorAll('#report_ico_one_folder').forEach((item) => {
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
             cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
+            confirmButtonText: '确认删除'
         }).then((result) => {
             if (result.isConfirmed) {
                 fetch_package_delete_folder(file_ids_o, file_ids_o);
@@ -446,23 +447,24 @@ function fetch_package_new_folder(foldername, fatherids) {
         })
         .then(data => {
             if (data.success) {
-                Swal.fire('Created!', `子目录"${foldername}"已创建。`, 'success');
+                Swal.fire('创建成功', `目录“${foldername}”已创建。`, 'success');
                 setTimeout(() => {
                     window.location.reload();
                 }, 2500);
             } else {
                 Swal.fire({
-                    title: 'Error!',
-                    text: data.message,
+                    title: '操作失败',
+                    text: '请稍后重试。',
                     icon: 'error'
                 });
             }
         })
         .catch(error => {
             Swal.fire({
-                title: 'Error!',
-                text: error.message,
+                title: '操作失败',
+                text: '网络异常，请稍后重试。',
                 icon: 'error'
+
             });
         });
 }
@@ -473,8 +475,8 @@ document.getElementById('newfolder-backage').addEventListener('click', function 
         input: 'text',
         inputPlaceholder: '文件夹名',
         showCancelButton: true,
-        confirmButtonText: 'Create',
-        cancelButtonText: 'Cancel'
+        confirmButtonText: '创建',
+        cancelButtonText: '取消'
     }).then((result) => {
         if (result.isConfirmed) {
             const subdirectoryName = result.value;
@@ -484,7 +486,7 @@ document.getElementById('newfolder-backage').addEventListener('click', function 
                 Swal.fire('Error', '文件夹名不能为空。', 'error');
             }
         } else {
-            Swal.fire('Cancelled', '文件夹创建已取消。', 'error');
+            Swal.fire('已取消', '未创建文件夹。', 'info');
         }
     });
 });
@@ -528,17 +530,18 @@ document.getElementById('newfoldernamesubmit').addEventListener('click', functio
                 }, 2500);
             } else {
                 Swal.fire({
-                    title: 'Error!',
-                    text: data.message,
+                    title: '操作失败',
+                    text: '请稍后重试。',
                     icon: 'error'
                 });
             }
         })
         .catch(error => {
             Swal.fire({
-                title: 'Error!',
-                text: error.message,
+                title: '操作失败',
+                text: '网络异常，请稍后重试。',
                 icon: 'error'
+
             });
         });
 });
@@ -586,17 +589,18 @@ document.getElementById('newfilenamesubmit').addEventListener('click', function 
                 }, 2500);
             } else {
                 Swal.fire({
-                    title: 'Error!',
-                    text: data.message,
+                    title: '操作失败',
+                    text: '请稍后重试。',
                     icon: 'error'
                 });
             }
         })
         .catch(error => {
             Swal.fire({
-                title: 'Error!',
-                text: error.message,
+                title: '操作失败',
+                text: '网络异常，请稍后重试。',
                 icon: 'error'
+
             });
         });
 });
@@ -670,17 +674,18 @@ function changefolderorfileinfolder(ido, idt, opinionwhat,opinionwhat2) {
                 }, 2500);
             } else {
                 Swal.fire({
-                    title: 'Error!',
-                    text: data.message,
+                    title: '操作失败',
+                    text: '请稍后重试。',
                     icon: 'error'
                 });
             }
         })
         .catch(error => {
             Swal.fire({
-                title: 'Error!',
-                text: error.message,
+                title: '操作失败',
+                text: '网络异常，请稍后重试。',
                 icon: 'error'
+
             });
         });
 }
@@ -733,7 +738,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     showCancelButton: true,
                     confirmButtonColor: '#3085d6',
                     cancelButtonColor: '#d33',
-                    confirmButtonText: '是，移动它！'
+                    confirmButtonText: '确认移动'
                 }).then((result) => {
                     if (result.isConfirmed) {
                         changefolderorfileinfolder(draggedItemDataId, dropItemDataId, opinion, opinion2);

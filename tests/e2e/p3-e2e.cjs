@@ -490,7 +490,7 @@ function formEncode(entries) {
       check('清理回收站彻底删除测试数据', purgeAll.status() === 303, 'status=' + purgeAll.status());
     }
     await pageA.goto(BASE + '/console/trash.php', { waitUntil: 'domcontentloaded' });
-    check('清理后回收站为空', (await pageA.content()).includes('回收站是空的'));
+    check('清理后回收站为空', (await pageA.content()).includes('暂无已删除条目'));
 
     await browser.close();
     console.log('\nTOTAL=' + (pass + fail) + ' PASS=' + pass + ' FAIL=' + fail);

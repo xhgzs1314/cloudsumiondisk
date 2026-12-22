@@ -91,9 +91,9 @@ function csd_mark(string $name): array
               <?php elseif (empty($fileRows)): ?>
                 <tr class="ui-table__empty"><td colspan="5"><div class="ui-state">
                   <div class="ui-state__icon" aria-hidden="true">↑</div>
-                  <div class="ui-state__title">档案室还空着</div>
-                  <div class="ui-state__desc">归档第一份文件，卷宗从这里开始。</div>
-                  <a class="ui-btn ui-btn--sm" href="/console/upload.php">归档第一份文件</a>
+                  <div class="ui-state__title">暂无在册文件</div>
+                  <div class="ui-state__desc">上传文件后即可建立卷宗。</div>
+                  <a class="ui-btn ui-btn--sm" href="/console/upload.php">上传文件</a>
                 </div></td></tr>
               <?php else: ?>
                 <?php foreach ($fileRows as $row): ?>
@@ -104,7 +104,7 @@ function csd_mark(string $name): array
                         <span class="file-mark <?= e($mark[1]) ?>" aria-hidden="true"><?= e($mark[0]) ?></span>
                         <div class="file-cell__body">
                           <div class="file-cell__name ui-truncate" title="<?= e($row['names']) ?>"><?= e($row['names']) ?></div>
-                          <div class="file-cell__meta">编号 <?= e($row['enc_id']) ?> · <?= e($row['froms'] ?? 'local') ?></div>
+                          <div class="file-cell__meta">编号 <?= e($row['enc_id']) ?> · <?= ($row['froms'] ?? 'local') === 's3' ? '云端存储' : '本站存储' ?></div>
                         </div>
                       </div>
                     </td>
@@ -138,23 +138,11 @@ function csd_mark(string $name): array
     </section>
 
     <section class="ui-panel" id="home-list" role="tabpanel" hidden>
-      <div class="section-head"><span class="section-head__num">03 — 接入说明</span><h2>通过 API 取阅</h2></div>
+      <div class="section-head"><span class="section-head__num">03 — 接入说明</span><h2>外部程序取阅</h2></div>
       <div class="dossier ui-stack">
-        <p class="ui-muted">以 GET 请求携带 domain、fileid 与 pwd，即可取回文件数据流。请妥善保管档案编号与提取码。</p>
-        <div class="dossier" style="background:var(--surface-2)">
-          <pre style="margin:0;overflow:auto"><code id="code-block">import requests
-
-def retrieve(file_id, pwd, save_path):
-    url = f"https://your-domain/files/?{file_id}&amp;pwd={pwd}"
-    with requests.get(url, stream=True) as response:
-        response.raise_for_status()
-        with open(save_path, "wb") as f:
-            for chunk in response.iter_content(8192):
-                f.write(chunk)</code></pre>
-        </div>
+        <p class="ui-muted">归档文件可通过档案编号与提取码取阅。调用方式、鉴权与错误码见接口文档，请妥善保管编号与提取码。</p>
         <div class="ui-row">
-          <button class="ui-btn ui-btn--sm" type="button" data-copy-btn>复制示例</button>
-          <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/api-docs.php">完整 API 文档</a>
+          <a class="ui-btn ui-btn--sm" href="/api-docs.php">查看接口文档</a>
           <span class="ui-muted ui-text-sm">按 <kbd>/</kbd> 检索清单，<kbd>Esc</kbd> 关闭弹窗。</span>
         </div>
       </div>
@@ -179,12 +167,5 @@ def retrieve(file_id, pwd, save_path):
         reader.readAsArrayBuffer(file);
       });
       document.body.appendChild(input); input.click(); input.remove();
-    });
-    document.querySelectorAll('[data-copy-btn]').forEach(function (button) {
-      button.addEventListener('click', function () {
-        var code = document.getElementById('code-block').textContent;
-        if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { UI.toast('已复制', 'success'); });
-        else UI.toast('当前浏览器不支持自动复制', 'warning');
-      });
     });
   </script>

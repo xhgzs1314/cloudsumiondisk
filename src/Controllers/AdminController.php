@@ -175,8 +175,21 @@ final class AdminController extends Controller
 
     public function audit(Request $request): void
     {
+        $action = trim((string)$request->query('action', ''));
+        $actionAliases = [
+            '登录' => 'login', '馆长登录' => 'admin_login', '退出登录' => 'logout',
+            '用户注册' => 'register', '重置密码' => 'password_reset', '每日签到' => 'checkin',
+            '文件上传' => 'file_upload', '修改文件' => 'file_update', '删除文件' => 'file_delete',
+            '移动文件' => 'file_move', '修改标签' => 'file_tags_update',
+            '新建目录' => 'dir_create', '重命名目录' => 'dir_rename',
+            '删除目录' => 'dir_delete', '移动目录' => 'dir_move',
+            '创建分享' => 'share_create', '修改分享' => 'share_update', '删除分享' => 'share_delete',
+            '修改配置' => 'config_save', '修改上传限制' => 'config_upload_save',
+            '支付通知' => 'pay_notify', '创建订单' => 'order_create', '生成兑换码' => 'cdk_create',
+            '下载授权' => 'lease_grant', '下载异常' => 'lease_anomaly',
+        ];
         $filters = [
-            'action' => trim((string)$request->query('action', '')),
+            'action' => $actionAliases[$action] ?? $action,
             'actor' => trim((string)$request->query('actor', '')),
             'from' => trim((string)$request->query('from', '')),
             'to' => trim((string)$request->query('to', '')),

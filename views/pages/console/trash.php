@@ -20,14 +20,14 @@ function csd_trash_size(mixed $mb): string
           </div>
         <?php endif; ?>
         <div class="ui-alert" style="margin-bottom:var(--space-5)">
-          <div><strong>保留期 <?= (int)$retentionDays ?> 天</strong><div class="ui-muted ui-text-sm" style="margin-top:4px">软删除的文件与卷宗在此保留 <?= (int)$retentionDays ?> 天，可随时恢复；到期后由队列任务自动彻底删除并释放容量与存储。</div></div>
+          <div><strong>保留期 <?= (int)$retentionDays ?> 天</strong><div class="ui-muted ui-text-sm" style="margin-top:4px">已删除的文件与卷宗在此保留 <?= (int)$retentionDays ?> 天，可随时恢复；到期后将自动清除并释放空间。</div></div>
         </div>
 
         <?php if ($total === 0): ?>
           <section class="dossier">
             <div class="ui-state">
               <div class="ui-state__icon" aria-hidden="true">◇</div>
-              <div class="ui-state__title">回收站是空的</div>
+              <div class="ui-state__title">暂无已删除条目</div>
               <div class="ui-state__desc">在文件管理中删除的条目会先出现在这里。</div>
               <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/console/upload.php">返回文件管理</a>
             </div>

@@ -59,7 +59,7 @@
       var data = Object.fromEntries(new FormData(form));
       fetch(form.dataset.adminAction, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data) })
         .then(function (r) { return r.json(); })
-        .then(function (res) { UI.toast(res.message || (res.code === 0 ? '操作成功' : '操作失败'), res.code === 0 ? 'success' : 'error'); if (res.code === 0) setTimeout(function () { location.reload(); }, 600); })
+        .then(function (res) { UI.toast(res.code === 0 ? '操作成功' : '操作失败，请稍后重试。', res.code === 0 ? 'success' : 'error'); if (res.code === 0) setTimeout(function () { location.reload(); }, 600); })
         .catch(function () { UI.toast('请求失败', 'error'); });
     });
   });

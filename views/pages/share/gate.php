@@ -17,7 +17,7 @@
       </aside>
       <div class="auth-split__panel">
         <div class="dossier dossier--accent" style="width:min(100%,420px)">
-          <span class="micro-label">ACCESS TOKEN / 交付凭证</span>
+          <span class="micro-label">VERIFICATION / 验证</span>
           <h2 style="font-size:22px;margin:8px 0 6px">查验凭证</h2>
           <p class="ui-muted ui-text-sm" style="margin-bottom:var(--space-6)">凭证由分享者提供，区分大小写。</p>
           <form method="POST" class="ui-form" id="share-auth-form" action="/share/<?= e($encToken) ?>">

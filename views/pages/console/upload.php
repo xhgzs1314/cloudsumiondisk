@@ -8,7 +8,7 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
 ?>
         <div class="section-head"><span class="section-head__num">01 — 卷宗管理</span><h2>文件管理</h2><span class="section-head__note">ARCHIVE / FILES</span></div>
         <div class="ui-row--between" style="margin-bottom:var(--space-6)">
-          <p class="ui-muted">上传、重命名、移动、打标签、在线预览与取阅。删除先进入回收站，可在 30 天内恢复。单文件上限 <strong><?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB</strong>（5 MB/片直传）。</p>
+          <p class="ui-muted">上传、重命名、移动、打标签、在线预览与取阅。删除先进入回收站，可在 30 天内恢复。单文件上限 <strong><?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB</strong>。</p>
           <div class="ui-row">
             <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="newfolder-backage">新建卷宗</button>
             <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="fileInput">选择文件</button>
@@ -43,7 +43,7 @@ $iconOptions = ['', '◆', '▣', '✦', '◈', '▤', '◧', '✚', '◉', '▦
               <label class="ui-field__label" for="foldericonnew">卷宗图标</label>
               <select class="ui-field__control" id="foldericonnew">
                 <?php foreach ($iconOptions as $icon): ?>
-                  <option value="<?= e($icon) ?>"><?= $icon === '' ? '默认（DIR）' : e($icon) ?></option>
+                  <option value="<?= e($icon) ?>"><?= $icon === '' ? '默认' : e($icon) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>

@@ -43,7 +43,7 @@
     setProgress(0, isZh() ? '下载中…' : 'Downloading…');
     fetch('/files/?' + encodeURIComponent(fileId) + '&pwd=' + encodeURIComponent(pwd))
       .then(function (response) {
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (!response.ok) throw new Error(isZh() ? '下载失败' : 'The download failed');
         var total = parseInt(response.headers.get('content-length'), 10);
         if (!total || total <= 0) throw new Error(isZh() ? '下载失败' : 'The download failed');
         var received = 0;
@@ -73,8 +73,8 @@
         if (window.UI) UI.toast(isZh() ? '下载完成' : 'Download complete', 'success');
       })
       .catch(function (error) {
-        setProgress(0, error.message || (isZh() ? '下载失败' : 'Download failed'));
-        if (window.UI) UI.toast(error.message || (isZh() ? '下载失败' : 'Download failed'), 'error');
+        setProgress(0, isZh() ? '下载失败，请稍后重试。' : 'Download failed. Please try again.');
+        if (window.UI) UI.toast(isZh() ? '下载失败，请稍后重试。' : 'Download failed. Please try again.', 'error');
       });
   }
 

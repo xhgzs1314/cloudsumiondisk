@@ -38,7 +38,7 @@
       <div class="section-head"><span class="section-head__num">02</span><h2>响应结构与错误码</h2></div>
       <div class="ui-grid ui-grid--2" style="margin-top:var(--space-4)">
         <div>
-          <p class="ui-muted ui-text-sm">JSON 接口统一返回 <code>{ "success": boolean, "message": string, "data"?: any }</code>；失败时 <code>success=false</code> 且 <code>message</code> 给出原因。</p>
+          <p class="ui-muted ui-text-sm">JSON 接口统一返回 <code>{ "success": boolean, "message": string, "data"?: any }</code>。<code>success=true</code> 表示业务动作已完成；<code>success=false</code> 时请以 HTTP 状态码区分重试策略：400/401/403/404/409 需修正请求或状态后再试，429/503 可退避后重试，5xx 属于服务端异常。部分兼容接口使用 <code>code=0</code> 表示成功，其语义与 <code>success=true</code> 一致。</p>
           <div class="ui-table-wrap">
             <table class="ui-table">
               <thead><tr><th scope="col">状态码</th><th scope="col">含义</th></tr></thead>
@@ -55,6 +55,7 @@
                 <tr><td class="ui-nowrap">413 / 415</td><td>超出大小限制 / 不支持的类型</td></tr>
                 <tr><td class="ui-nowrap">416</td><td>Range 请求越界</td></tr>
                 <tr><td class="ui-nowrap">429</td><td>触发限流，请稍后重试</td></tr>
+                <tr><td class="ui-nowrap">503</td><td>服务暂时不可用，请稍后重试</td></tr>
                 <tr><td class="ui-nowrap">500 / 507</td><td>服务器错误 / 配额或存储不足</td></tr>
               </tbody>
             </table>
@@ -85,7 +86,8 @@
 
     <section class="dossier" id="api-list">
       <div class="section-head"><span class="section-head__num">03</span><h2>POST /apicommand/* 接口</h2></div>
-      <p class="ui-muted ui-text-sm" style="margin-top:var(--space-3)">请求头建议 <code>Content-Type: application/json</code>；所有接口都需要请求体字段 <code>token</code>。以下接口均仅操作 token 绑定的当前用户资源。</p>
+      <p class="ui-muted ui-text-sm" style="margin-top:var(--space-3)">请求头建议 <code>Content-Type: application/json</code>；所有接口都需要请求体字段 <code>token</code>。以下接口均仅操作 token 绑定的当前用户资源，请求体中携带的 <code>userid</code> 不会作为身份依据。<code>token</code> 在登录后从控制台获取，有效期 8 小时，修改密码后立即失效；失效时应重新登录获取，而不是重试原请求。</p>
+      <p class="ui-muted ui-text-sm" style="margin-top:var(--space-3)">标记 <code>?</code> 的字段可省略。删除操作将资源移入回收站，30 天内可恢复；标签字段为逗号分隔的字符串，最多 10 个。文件编号与卷宗编号均为加密字符串，调用方应原样传回。</p>
       <div class="ui-table-wrap" style="margin-top:var(--space-4)">
         <table class="ui-table">
           <thead><tr><th scope="col">路径</th><th scope="col">说明</th><th scope="col">请求字段</th><th scope="col">返回</th></tr></thead>
@@ -121,30 +123,30 @@
             <li><code>x-file-name</code>（URL 编码）、<code>x-file-sizeall</code>、<code>x-file-uploadid</code></li>
             <li><code>x-file-chunkindex</code> / <code>x-file-totalchunks</code> / <code>x-file-dicid</code> / <code>x-file-password</code></li>
           </ul>
-          <p class="ui-muted ui-text-sm">上传前服务端预占配额并校验扩展名、MIME 与魔数；危险扩展名（php/phtml/exe 等）与 <code>&lt;?php</code>/shebang 内容会被拒绝。会话状态由 Redis Lua 原子状态机维护，同一文件分片可并发/乱序到达，仅由补齐覆盖范围的请求触发一次完成。</p>
+          <p class="ui-muted ui-text-sm">上传前服务端预占配额并校验扩展名、MIME 与内容特征；危险扩展名（php/phtml/exe 等）与脚本标记内容会被拒绝。同一文件的分片可以并发或乱序提交，重复区间不会重复计入；只有所有分片齐全时才完成落库，单个分片失败不影响其余分片。</p>
         </div>
         <div>
           <h3 style="font-size:16px">直传上传 <code>POST /upload/init</code> + <code>POST /upload/complete</code></h3>
-          <p class="ui-muted ui-text-sm">数据面绕过 PHP：控制面只做鉴权/配额预占/签名，客户端直传 S3 分片（5 MB/片，上限 <?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB，默认 100 MB，后台「上传限制」可配）。浏览器控制台上传页已默认走此路径（并发 3 片、进度聚合、失败自动 abort）；目标为本地存储时返回 <code>mode=proxy</code>，前端自动回退代理分片上传。</p>
+          <p class="ui-muted ui-text-sm">控制面负责鉴权、配额预占与地址签发，文件字节由客户端直传对象存储（5 MB/片，单文件上限 <?= (int)\App\Services\SettingsService::upload()['max_mb'] ?> MB，默认 100 MB，可在后台「上传限制」调整）。客户端可并发提交分片；若目标不支持直传，<code>init</code> 返回 <code>mode=proxy</code>，此时改用代理分片上传接口。</p>
           <ul class="announcement-list">
             <li><code>init</code> JSON：<code>{name,size,type,pwd,dic}</code>，鉴权头同 <code>/upload/</code>；返回 <code>upload_id</code> 与每片 <code>url</code>（预签名 PUT，1 小时有效）</li>
             <li>客户端并发 PUT 各 <code>url</code>（请求体为该片字节，建议 <code>Content-Type: application/octet-stream</code>），无需携带 token</li>
-            <li><code>complete</code> JSON：<code>{upload_id}</code>；服务端以 S3 <code>ListParts</code> 校验片号/大小、完成合并、读取真实对象前 64 字节做内容安全校验后落库。缺片时返回 <code>missing/mismatched</code> 可继续补传；传 <code>{upload_id, abort:true}</code> 可主动中止并释放配额</li>
-            <li>主动中止或超时会由定时清理任务中止 S3 multipart 并释放配额预占</li>
+            <li><code>complete</code> JSON：<code>{upload_id}</code>；服务端校验已收到的片号与大小，全部齐全后合并、校验内容并落库。缺片时返回 <code>missing/mismatched</code>，可继续补传后再次提交完成</li>
+            <li>传 <code>{upload_id, abort:true}</code> 可主动中止并释放配额；未完成的上传在超时后由定时任务清理，配额也会释放</li>
           </ul>
         </div>
       </div>
       <div class="ui-grid ui-grid--2" style="margin-top:var(--space-5)">
         <div>
           <h3 style="font-size:16px">下载分片租约 <code>GET /files/lease.php</code></h3>
-          <p class="ui-muted ui-text-sm">用于 S3 对象的高并发/大文件下载：PHP 只发短时 Range 绑定预签名 URL 与令牌桶等待时间，字节由 S3 直出，不占用 PHP 工作进程等待限速。浏览器控制台下载、分享空间下载与分享链接下载均已接入此路径（本地存储自动回退代理）。</p>
+          <p class="ui-muted ui-text-sm">用于大文件与限速场景：控制面返回短时有效的分片下载地址和建议等待时间，文件字节由存储服务直接提供；客户端按分片顺序拉取，不在一次请求中等待限速结束。控制台、分享空间与分享链接的下载均可使用该接口；本地存储文件会返回代理地址。</p>
           <ul class="announcement-list">
             <li>首次（控制台/分享空间文件）：<code>id=&lt;加密文件ID&gt;&amp;pwd=&lt;提取码&gt;</code>（复用 <code>/files/</code> 的提取码/访客次数/流量计费校验）；返回 <code>ticket</code></li>
             <li>首次（分享链接）：<code>share=&lt;链接token&gt;</code>（目录链接再传 <code>file=&lt;加密文件ID&gt;</code>），校验有效期/撤销/访问密码/下载权限/文件范围；续租时服务端重新校验链接状态</li>
             <li>续租：<code>ticket=&lt;票据&gt;&amp;offset=&lt;下一字节偏移&gt;</code>；返回 <code>leases[{offset,end,bytes,range,url,expires_at}]</code> 与 <code>wait_ms</code>、<code>eof</code>、滚动新 <code>ticket</code>、<code>hi</code>、<code>granted</code></li>
-            <li>票据约束（v3）：绑定签发主体、<code>kid</code> 密钥环、<code>hi</code> 单调锚点与 <code>granted/max_bytes/max_renew</code> 配额；跨主体或篡改签名返回 401，<code>offset</code> 不等于 <code>hi</code> 或旧票据重放返回 409；票据 10 分钟滑动有效、预签名 URL 60 秒</li>
-            <li>客户端对 <code>url</code> 发起 GET 并携带完全一致的 <code>Range: &lt;range&gt;</code> 头（该头纳入 SigV4 签名，省略或扩大返回 403），下载完成再以响应中的 <code>leases[0].end+1</code> 为 offset、以响应中的 <code>ticket</code> 续租</li>
-            <li>返回 <code>wait_ms&gt;0</code> 时按建议等待后再申请（令牌桶节流）；<code>mode=proxy</code> 时改用对应代理下载地址（本地存储文件）</li>
+            <li>票据约束：票据与签发主体绑定，跨主体使用或签名不匹配返回 401；<code>offset</code> 必须等于上一次响应中的 <code>hi</code>，重复或跳跃使用返回 409；<code>granted/max_bytes</code> 限制累计取阅量，<code>max_renew</code> 限制续租次数；票据 10 分钟滑动有效，每次成功后顺延；下载地址 60 秒有效</li>
+            <li>客户端对 <code>url</code> 发起 GET 时必须携带与 <code>range</code> 完全一致的 <code>Range</code> 头，省略、扩大或缩小范围均返回 403；下载完成再以响应中的 <code>leases[0].end+1</code> 为 <code>offset</code>、以响应中的 <code>ticket</code> 续租</li>
+            <li>返回 <code>wait_ms&gt;0</code> 时按建议毫秒数等待后再申请，此时不要推进 <code>offset</code>；返回 <code>503</code> 表示服务暂时不可用，退避后重新发起首次鉴权；<code>mode=proxy</code> 时改用响应中的代理下载地址</li>
           </ul>
         </div>
         <div>
@@ -156,6 +158,39 @@
             <li><code>GET /files/preview.php?id=&lt;加密ID&gt;&amp;space=&lt;空间token&gt;</code>：分享空间预览</li>
             <li>支持图片（≤20 MB）、文本（≤1 MB，返回前 256 KB）、视频（≤1 GB，支持 Range）</li>
           </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="dossier" id="transfer-contract">
+      <div class="section-head"><span class="section-head__num">04A</span><h2>传输失败处理与重试</h2></div>
+      <div class="ui-table-wrap" style="margin-top:var(--space-4)">
+        <table class="ui-table">
+          <thead><tr><th scope="col">场景</th><th scope="col">响应</th><th scope="col">调用方处理</th></tr></thead>
+          <tbody>
+            <tr><td>文件不存在或已移入回收站</td><td class="ui-nowrap">404</td><td>重新获取文件编号，不要复用原编号重试</td></tr>
+            <tr><td>提取码或分享密码不正确</td><td class="ui-nowrap">401 / 403</td><td>提示访问者重新输入，连续失败会触发限流</td></tr>
+            <tr><td>票据无效、过期或主体不匹配</td><td class="ui-nowrap">401</td><td>丢弃当前票据，重新发起首次鉴权</td></tr>
+            <tr><td>分片偏移与上次授权不衔接</td><td class="ui-nowrap">409</td><td>以响应中的 <code>expected</code> 作为下一次偏移；无法对齐时重新鉴权</td></tr>
+            <tr><td>下载地址已过期</td><td class="ui-nowrap">403</td><td>使用当前票据重新申请租约，不要重试原地址</td></tr>
+            <tr><td>需要限速等待</td><td class="ui-nowrap">200</td><td>按 <code>wait_ms</code> 等待后，使用同一票据与偏移重试</td></tr>
+            <tr><td>服务暂时不可用</td><td class="ui-nowrap">503</td><td>按指数退避重试最多 3 次；仍失败则提示稍后再试</td></tr>
+            <tr><td>配额或存储不足</td><td class="ui-nowrap">507</td><td>停止上传，引导用户清理空间或提升配额</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="ui-stack" style="margin-top:var(--space-5);gap:var(--space-3)">
+        <div>
+          <strong>字段约定</strong>
+          <p class="ui-muted ui-text-sm" style="margin-top:4px"><code>sizes</code> 单位为 MB（最多 6 位小数），<code>timei</code> 为本地时间字符串，<code>expires_at</code> 为秒级时间戳，<code>wait_ms</code> 为毫秒，<code>leases[].range</code> 格式为 <code>bytes=起始-结束</code>。加密编号与提取码请作为不透明字符串传递，不要自行拼接语义。</p>
+        </div>
+        <div>
+          <strong>幂等与重复请求</strong>
+          <p class="ui-muted ui-text-sm" style="margin-top:4px">代理上传重复提交同一分片不会重复计入配额；<code>complete</code> 可重复提交，返回当前完成状态。租约请求对同一偏移重复提交会返回 409，这是防止旧票据重放的保护，重试前必须用响应中的 <code>hi</code>、<code>ticket</code> 更新本地状态。分享链接撤销或过期后，已签发的票据在下一次续租时立即失效。</p>
+        </div>
+        <div>
+          <strong>调用顺序</strong>
+          <p class="ui-muted ui-text-sm" style="margin-top:4px">上传按 <code>init</code> → 逐片 PUT → <code>complete</code> 顺序执行，任一分片失败可用 <code>abort:true</code> 中止整次上传后重新开始。下载按首次鉴权 → 按 <code>range</code> 拉取分片 → 用新票据续租循环执行，直到 <code>eof=true</code> 或已取字节达到文件大小。</p>
         </div>
       </div>
     </section>
@@ -189,11 +224,11 @@
         </div>
         <div>
           <span class="micro-label">CURL EXAMPLE / 示例</span>
-          <pre style="margin-top:8px;padding:var(--space-4);overflow:auto;background:var(--surface-2);border:1px solid var(--border)"><code>curl -u archivist:demo-only -X PROPFIND \
-  -H "Depth: 1" http://127.0.0.1:8123/dav/
+          <pre style="margin-top:8px;padding:var(--space-4);overflow:auto;background:var(--surface-2);border:1px solid var(--border)"><code>curl -u 用户名:密码 -X PROPFIND \
+  -H "Depth: 1" https://your-domain.example/dav/
 
-curl -u archivist:demo-only -T ./report.txt \
-  http://127.0.0.1:8123/dav/report.txt</code></pre>
+curl -u 用户名:密码 -T ./report.txt \
+  https://your-domain.example/dav/report.txt</code></pre>
         </div>
       </div>
     </section>
@@ -223,14 +258,14 @@ curl -u archivist:demo-only -T ./report.txt \
         <div>
           <span class="micro-label">HTTP / CURL</span>
           <pre style="margin-top:8px;padding:var(--space-4);overflow:auto;background:var(--surface-2);border:1px solid var(--border)"><code># 1. 登录后从会话获取加密 token
-curl -c cookies.txt -d "token=YOUR_API_TOKEN&amp;account2=archivist&amp;password2=demo-only" \
-  http://127.0.0.1:8123/calllog.php
-curl -b cookies.txt http://127.0.0.1:8123/upload/token/
+curl -c cookies.txt -d "token=站点令牌&amp;account2=用户名&amp;password2=密码" \
+  https://your-domain.example/calllog.php
+curl -b cookies.txt https://your-domain.example/upload/token/
 
 # 2. 调用 /apicommand/*
 curl -H "Content-Type: application/json" \
   -d '{"token":"ENCRYPTED_TOKEN"}' \
-  http://127.0.0.1:8123/apicommand/listfiles/</code></pre>
+  https://your-domain.example/apicommand/listfiles/</code></pre>
         </div>
         <div>
           <span class="micro-label">JAVASCRIPT</span>

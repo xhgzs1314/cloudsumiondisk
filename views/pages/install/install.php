@@ -11,7 +11,7 @@
       <section class="dossier dossier--accent">
         <div class="dossier-sheet__head"><div><span class="micro-label">NOTICE / 须知</span><h2 style="font-size:20px;margin-top:6px">开始之前</h2></div><div class="seal seal--sm" aria-hidden="true">须知</div></div>
         <div class="ui-stack" style="margin-top:var(--space-5)">
-          <div class="ui-alert ui-alert--warning"><div><strong>环境要求</strong><div class="ui-muted ui-text-sm" style="margin-top:4px">PHP ≥ 8.0 · MySQL ≥ 5.7 · Redis 扩展已启用。</div></div></div>
+          <div class="ui-alert ui-alert--warning"><div><strong>环境要求</strong><div class="ui-muted ui-text-sm" style="margin-top:4px">请先按部署说明准备运行环境，确认满足要求后再继续。</div></div></div>
           <p class="ui-muted">本程序受版权保护，未经授权不得复制或分发。继续安装即表示你同意相关使用条款。</p>
           <p class="ui-text-xs ui-muted">安装目录在完成后应移除，避免被重复访问。</p>
           <?php if ($isValid): ?>
@@ -72,20 +72,20 @@
       var dbUsername = document.getElementById('dbUsername').value;
       var dbPassword = document.getElementById('dbPassword').value;
       if (dbHost === '' || dbName === '' || dbUsername === '' || dbPassword === '') {
-        Swal.fire('Error', 'Please fill in all the fields', 'error');
+        Swal.fire('提示', '请填写全部字段。', 'error');
         return;
       }
       Swal.fire({
-        title: 'Create an administrator account',
-        html: '<input id="adminAccountName" style="width:90%" class="swal2-input" placeholder="Administrator account name">'
-          + '<input id="adminAccountPassword" style="width:90%" class="swal2-input" placeholder="Administrator account password">'
-          + '<input id="backgroundloginaddress" style="width:90%" class="swal2-input" placeholder="Bkg login addr(admin)">'
-          + '<input id="redis_ip" style="width:90%" class="swal2-input" value="127.0.0.1" placeholder="Redis ip">'
-          + '<input id="redis_port" style="width:90%" class="swal2-input" value="6379" placeholder="Redis Port">'
-          + '<input id="redis_password" style="width:90%" class="swal2-input" placeholder="Redis password">',
+        title: '创建管理员账号',
+        html: '<input id="adminAccountName" style="width:90%" class="swal2-input" placeholder="管理员账号">'
+          + '<input id="adminAccountPassword" style="width:90%" class="swal2-input" placeholder="登录密码">'
+          + '<input id="backgroundloginaddress" style="width:90%" class="swal2-input" placeholder="后台登录地址">'
+          + '<input id="redis_ip" style="width:90%" class="swal2-input" value="127.0.0.1" placeholder="缓存服务地址">'
+          + '<input id="redis_port" style="width:90%" class="swal2-input" value="6379" placeholder="缓存服务端口">'
+          + '<input id="redis_password" style="width:90%" class="swal2-input" placeholder="缓存服务密码">',
         showCancelButton: true,
-        confirmButtonText: 'determine',
-        cancelButtonText: 'Cancel',
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
         preConfirm: () => {
           const accountName = document.getElementById('adminAccountName').value;
           const accountPassword = document.getElementById('adminAccountPassword').value;
@@ -94,7 +94,7 @@
           const redis_port = document.getElementById('redis_port').value;
           let redis_password = document.getElementById('redis_password').value;
           if (!accountName || !accountPassword || !backgroundloginaddress || !redis_ip || !redis_port) {
-            Swal.showValidationMessage('Please fill in both fields');
+            Swal.showValidationMessage('请填写管理员账号、密码与后台登录地址。');
           }
           if (redis_password === null || redis_password === '') redis_password = 'null';
           return { accountName, accountPassword, backgroundloginaddress, redis_ip, redis_port, redis_password };
@@ -114,15 +114,15 @@
           if (xhr.status === 200) {
             if (xhr.responseText.includes('success')) {
               showStep(3);
-              Swal.fire('Success', 'Installation completed successfully!', 'success');
+              Swal.fire('完成', '安装完成。', 'success');
               document.getElementById('getstarted_btn').addEventListener('click', function () {
                 location.href = './pz.php?bklogin=' + encodeURIComponent(bkgloginaddress) + '&redis_ip=' + encodeURIComponent(redis_ip) + '&redis_port=' + encodeURIComponent(redis_port) + '&redis_password=' + encodeURIComponent(redis_password);
               });
             } else {
-              Swal.fire('Error', 'Installation failed: ' + xhr.responseText, 'error');
+              Swal.fire('安装失败', '请检查配置后重试。', 'error');
             }
           } else {
-            Swal.fire('Error', 'An error occurred during installation: ' + xhr.statusText, 'error');
+            Swal.fire('安装失败', '请求未完成，请稍后重试。', 'error');
           }
         };
         xhr.send('dbHost=' + encodeURIComponent(dbHost) + '&dbName=' + encodeURIComponent(dbName) + '&dbUsername=' + encodeURIComponent(dbUsername) + '&dbPassword=' + encodeURIComponent(dbPassword) + '&accountName=' + encodeURIComponent(accountName) + '&accountPassword=' + encodeURIComponent(accountPassword));

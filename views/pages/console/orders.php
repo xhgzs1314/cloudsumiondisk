@@ -27,7 +27,7 @@ $statusMap = [
           <?php else: ?>
             <div class="ui-table-wrap" style="margin-top:var(--space-4)">
               <table class="ui-table">
-                <thead><tr><th scope="col">订单号</th><th scope="col">商品</th><th scope="col">金额</th><th scope="col">状态</th><th scope="col">兑换码 / 通道</th><th scope="col">时间</th><th scope="col">操作</th></tr></thead>
+                <thead><tr><th scope="col">订单号</th><th scope="col">商品</th><th scope="col">金额</th><th scope="col">状态</th><th scope="col">兑换码 / 支付方式</th><th scope="col">时间</th><th scope="col">操作</th></tr></thead>
                 <tbody>
                   <?php foreach ($rows as $order): $status = (string)($order['status'] ?? 'pending'); [$label, $badge] = $statusMap[$status] ?? [$status, '']; $productName = $catalog[(string)$order['order_name']]['name'] ?? (string)($order['order_name'] ?: '会员订单'); ?>
                     <tr>
@@ -59,8 +59,8 @@ $statusMap = [
           <div class="announcement-board__header">支付说明 / PAYMENT NOTICE</div>
           <div class="announcement-board__content">
             <ul class="announcement-list">
-              <li>支付成功后以第三方异步通知为准自动履约并发放兑换码；同步跳转页与“刷新支付状态”只会向通道二次查单，不会重复发码。</li>
-              <li>若通道暂时不可用，页面会显示降级状态，稍后可在本页或等待后台对账任务自动确认。</li>
+              <li>支付成功后将自动发放兑换码，刷新支付状态不会重复发放。</li>
+              <li>支付结果稍后可在订单页查看。</li>
             </ul>
           </div>
         </div>

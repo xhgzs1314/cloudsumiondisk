@@ -72,7 +72,7 @@ $pageLink = static function (int $page) use ($baseQuery): string {
             <div class="ui-row" style="margin-top:var(--space-4)">
               <button class="ui-btn" type="submit">检索</button>
               <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/console/search.php">清空条件</a>
-              <span class="ui-muted ui-text-sm">按 <kbd>/</kbd> 可快速聚焦检索框，服务端分页每页 <?= (int)$result['per_page'] ?> 项。</span>
+              <span class="ui-muted ui-text-sm">按 <kbd>/</kbd> 可快速聚焦检索框，每页显示 <?= (int)$result['per_page'] ?> 项。</span>
             </div>
           </form>
         </section>

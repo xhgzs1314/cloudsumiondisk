@@ -118,7 +118,7 @@ $statusLabel = [
                 <div class="ui-field"><label class="ui-field__label" for="input-space4">凭证页背景图</label><input type="text" id="input-space4" class="ui-field__control" value="<?= e($config['bkg1'] ?? '') ?>"></div>
                 <div class="ui-field"><label class="ui-field__label" for="input-space5">清单页背景图</label><input type="text" id="input-space5" class="ui-field__control" value="<?= e($config['bkg2'] ?? '') ?>"></div>
               </div>
-              <div class="ui-field"><label class="ui-field__label" for="input-space6">公告（每行一条，格式：标题||内容）</label><textarea id="input-space6" class="ui-field__control"><?= e($noticeText) ?></textarea></div>
+              <div class="ui-field"><label class="ui-field__label" for="input-space6">公告（每行一条，标题与内容用两个竖线分隔）</label><textarea id="input-space6" class="ui-field__control"><?= e($noticeText) ?></textarea></div>
               <div class="ui-row"><button class="ui-btn" type="button" onclick="spaceconfig_update()">保存空间设置</button><span class="ui-muted ui-text-sm">设置仅影响你的交付地址。</span></div>
             </div>
           </section>
@@ -154,12 +154,12 @@ $statusLabel = [
               return response.json();
             }).then(function (data) {
               if (data.success) {
-                Swal.fire({ title: 'Success!', text: data.message || 'saved', icon: 'success' });
+                Swal.fire({ title: '保存成功', text: '设置已更新。', icon: 'success' });
               } else {
-                Swal.fire({ title: 'Error!', text: data.message, icon: 'error' });
+                Swal.fire({ title: '保存失败', text: '请稍后重试。', icon: 'error' });
               }
-            }).catch(function (error) {
-              Swal.fire({ title: 'Error!', text: error.message, icon: 'error' });
+            }).catch(function () {
+              Swal.fire({ title: '保存失败', text: '网络异常，请稍后重试。', icon: 'error' });
             });
           }
           function spaceconfig_copy_phone(text) {
@@ -180,6 +180,6 @@ $statusLabel = [
             } else if (navigator.clipboard) {
               navigator.clipboard.writeText(input_value);
             }
-            Swal.fire({ title: '复制成功！', text: '空间地址已复制到剪贴板。', icon: 'success', timer: 1500, showConfirmButton: false });
+            Swal.fire({ title: '复制成功', text: '空间地址已复制到剪贴板。', icon: 'success', timer: 1500, showConfirmButton: false });
           }
         </script>

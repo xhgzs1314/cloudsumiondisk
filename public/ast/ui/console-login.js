@@ -111,8 +111,8 @@
     }
     if (score <= 3) return { level: 1, message: zh() ? '密码太弱，建议增加复杂度。' : 'The password is too weak.' };
     if (score <= 5) return { level: 2, message: zh() ? '密码强度中等，建议增加复杂度。' : 'Medium password strength.' };
-    if (score <= 7) return { level: 3, message: zh() ? '密码强度较高，很好。' : 'Strong password.' };
-    return { level: 4, message: zh() ? '密码强度很高，非常安全！' : 'Very strong password.' };
+    if (score <= 7) return { level: 3, message: zh() ? '密码强度：较高' : 'Strong password.' };
+    return { level: 4, message: zh() ? '密码强度：高' : 'Very strong password.' };
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -181,7 +181,7 @@
       csrf_token: csrfFrom(form)
     };
     if (!window.auth_game || !window.auth_game.auth_new) {
-      UI.toast('人机校验组件未加载，请刷新页面后重试', 'error');
+      UI.toast('验证暂不可用，请稍后重试。', 'error');
       return false;
     }
     window.auth_game.auth_new(1, 1).then(function (result) {
@@ -220,7 +220,7 @@
       return false;
     }
     if (!window.auth_game || !window.auth_game.auth_new) {
-      UI.toast('robot check unavailable', 'error');
+      UI.toast('验证暂不可用，请重试。', 'error');
       return false;
     }
     window.auth_game.auth_new(1, 1).then(function (result) {
@@ -231,7 +231,7 @@
           token: window.CSD_API_TOKEN
         });
       } else {
-        UI.toast('robot auth failed, please try again', 'error');
+        UI.toast('验证未通过，请重试。', 'error');
       }
     });
     return true;

@@ -29,10 +29,7 @@
   }
 
   function errorMessage(data, fallback) {
-    if (data && typeof data === 'object') {
-      if (data.message) return String(data.message);
-      if (data.error) return String(data.error);
-    }
+    void data;
     return fallback;
   }
 
@@ -41,7 +38,7 @@
     try {
       return JSON.parse(text);
     } catch (e) {
-      return { success: false, message: 'HTTP ' + response.status };
+      return { success: false, message: '请求未完成，请稍后重试。' };
     }
   }
 
@@ -90,11 +87,11 @@
           onLoaded(blob.size, blob.size);
           resolve(xhr);
         } else {
-          reject(new Error('分片直传失败（HTTP ' + xhr.status + '）'));
+          reject(new Error('上传失败，请重试。'));
         }
       };
-      xhr.onerror = function () { reject(new Error('分片直传网络错误')); };
-      xhr.onabort = function () { reject(new Error('分片直传已取消')); };
+      xhr.onerror = function () { reject(new Error('网络异常，请重试。')); };
+      xhr.onabort = function () { reject(new Error('上传已取消。')); };
       xhr.send(blob);
     });
   }
@@ -135,12 +132,12 @@
       if (init.mode === 'proxy') {
         return { fallbackProxy: true, message: init.message || '' };
       }
-      return { success: false, message: errorMessage(init, '直传初始化失败') };
+      return { success: false, message: errorMessage(init, '上传准备失败，请重试。') };
     }
     var uploadId = String(init.upload_id || '');
     var parts = Array.isArray(init.parts) ? init.parts : [];
     if (!uploadId || !parts.length) {
-      return { success: false, message: '直传会话响应异常' };
+      return { success: false, message: '上传准备失败，请重试。' };
     }
     var totalSize = Number(init.total_size || file.size);
     var loadedByPart = new Array(parts.length).fill(0);
@@ -179,9 +176,9 @@
     reportProgress(options, totalSize, totalSize);
     var complete = await postComplete(uploadId, false);
     if (!complete.success) {
-      return { success: false, message: errorMessage(complete, '上传完成校验失败'), missing: complete.missing, mismatched: complete.mismatched };
+      return { success: false, message: errorMessage(complete, '上传失败，请重试。'), missing: complete.missing, mismatched: complete.mismatched };
     }
-    return { success: true, message: errorMessage(complete, 'file uploaded successfully'), mode: 'direct-s3' };
+    return { success: true, message: errorMessage(complete, '上传成功'), mode: 'direct-s3' };
   }
 
   function generateUploadId(file) {
@@ -218,11 +215,11 @@
       });
       var data = await readJson(response);
       if (!data.success) {
-        return { success: false, message: errorMessage(data, '分片上传失败'), mode: 'proxy' };
+        return { success: false, message: errorMessage(data, '上传失败，请重试。'), mode: 'proxy' };
       }
       reportProgress(options, end, total);
     }
-    return { success: true, message: 'file uploaded successfully', mode: 'proxy' };
+    return { success: true, message: '上传成功', mode: 'proxy' };
   }
 
   /**
@@ -237,20 +234,20 @@
       return { success: false, message: '空文件无法上传' };
     }
     if (!uploadToken()) {
-      return { success: false, message: '缺少上传凭证，请重新登录' };
+      return { success: false, message: '登录状态已失效，请重新登录。' };
     }
     reportProgress(options, 0, file.size);
     var direct;
     try {
       direct = await directUpload(file, options);
     } catch (err) {
-      return { success: false, message: err && err.message ? err.message : '上传初始化失败' };
+      return { success: false, message: err && err.message ? err.message : '上传失败，请重试。' };
     }
     if (direct && direct.fallbackProxy) {
       try {
         return await proxyUpload(file, options);
       } catch (err) {
-        return { success: false, message: err && err.message ? err.message : '代理上传失败' };
+        return { success: false, message: err && err.message ? err.message : '上传失败，请重试。' };
       }
     }
     return direct;
@@ -264,10 +261,10 @@
     var contentType = (response.headers.get('content-type') || '').toLowerCase();
     if (contentType.indexOf('application/json') !== -1) {
       var errJson = await response.json().catch(function () { return {}; });
-      throw new Error(errorMessage(errJson, '下载被拒绝'));
+      throw new Error(errorMessage(errJson, '下载失败或链接已失效'));
     }
     if (!response.ok || contentType.indexOf('text/html') !== -1) {
-      throw new Error('下载被拒绝（HTTP ' + response.status + '）');
+      throw new Error('下载失败或链接已失效');
     }
     var total = parseInt(response.headers.get('content-length') || '0', 10) || Number(options.size || 0) || 0;
     var chunks = [];
@@ -327,7 +324,7 @@
     var guard = 0;
     while (true) {
       if (++guard > 20000) {
-        throw new Error('租约循环次数异常');
+        throw new Error('下载异常，请重试。');
       }
       var response = await fetch('/files/lease.php?' + leaseQuery(options, ticket, offset), {
         method: 'GET',
@@ -337,11 +334,11 @@
       });
       var data = await readJson(response);
       if (!data || !data.success) {
-        throw new Error(errorMessage(data, '租约请求失败（HTTP ' + response.status + '）'));
+        throw new Error(errorMessage(data, '下载失败，请重试。'));
       }
       if (data.mode === 'proxy') {
         var proxyUrl = data.download_url || options.fallbackUrl;
-        if (!proxyUrl) throw new Error(data.message || '该文件不支持租约下载');
+        if (!proxyUrl) throw new Error('暂不支持下载该文件');
         if (options.navigateOnProxy) {
           global.location.href = proxyUrl;
           return { mode: 'proxy', navigated: true };
@@ -366,12 +363,12 @@
         headers: { 'Range': String(lease.range) }
       });
       if (partResp.status !== 206 && partResp.status !== 200) {
-        throw new Error('数据面下载失败（HTTP ' + partResp.status + '）');
+        throw new Error('下载失败，请重试。');
       }
       var partBuf = await partResp.arrayBuffer();
       var expected = Number(lease.bytes || 0);
       if (expected > 0 && partBuf.byteLength !== expected) {
-        throw new Error('数据面下载长度不匹配');
+        throw new Error('下载内容不完整，请重试。');
       }
       chunks.push(partBuf);
       received += partBuf.byteLength;
@@ -418,7 +415,7 @@
       download(options).then(function (result) {
         if (!result || !result.navigated) toast('下载完成', 'success');
       }).catch(function (error) {
-        toast(error && error.message ? error.message : '下载失败', 'error');
+        toast('下载失败，请稍后重试。', 'error');
       }).then(function () {
         anchor.removeAttribute('data-busy');
         anchor.textContent = originalText;

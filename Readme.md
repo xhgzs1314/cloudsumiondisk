@@ -1,8 +1,7 @@
 # CloudsumionDisk / 云岚档案局
 
-> 保留 PHP 单体架构的网盘/档案交付系统：分片与 DPTL 直传、限速流量与 VIP、分享空间与分享链接、搜索/预览/回收站/打包下载、WebDAV、后台管理、队列与监控告警。
+> PHP 单体架构的网盘/档案交付系统：分片与 DPTL 直传、限速流量与 VIP、分享空间与分享链接、搜索/预览/回收站/打包下载、WebDAV、后台管理、队列与监控告警。
 
-本文档描述**当前代码真实行为**，替代历史 v1.68 更新日志中已失真的安装说明与描述。完整演进记录与逐项验证证据见 `docs/OPTIMIZATION-ROADMAP.md`（该目录按 `.gitignore` 不入版本库，仅作为本地交付材料）。
 
 ---
 
@@ -66,7 +65,6 @@ storage/                    Web 根外运行数据（uploads 本地文件与分�
 migrations/                 可逆迁移（000 初始、001 支付幂等、002 架构、003 P3 功能、schema.sql、migrate.php）
 bin/                        worker.php、schedule-jobs.php、monitor.php、queue-status.php、audit-search.php
 tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPTL 压测、清理与基线归档）
-docs/                       OPTIMIZATION-ROADMAP.md、qa/（UI 审计、安全复测与基线归档；按 .gitignore 忽略）
 ```
 
 ---
@@ -300,22 +298,47 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 
 ---
 
-## 13. 已知边界与未完成项
 
-- **资源构建/CI 预算/Lighthouse（原 Q-01~Q-03）**：按项目方决定取消，不在本轮范围；当前保留 `jquery 3.3.1`、FontAwesome 等必要静态资源，旧无用资源已清理，但未做打包 hash 与预算门禁。
-- **外部通道联调**：真实 SMTP 投递、真实易支付回调/查单、生产 CA/对象存储跨区配置仍需在部署窗口验证；本地测试覆盖了签名/重放/金额篡改/降级与 S3 直传/租约（Mock + 开发机真实 S3 小规模实测）。第七轮票据约束已在真实 S3 补跑：浏览器 43/43、8 并发 VIP、2 票并发限速档聚合速率仍为单档 512 KB/s、Range 防越界与测试桶 0 残留；100MB 上限实测 20 片直传 + 13 段滚动租约下载均 md5 一致，101MB 在 init 阶段被拒。
-- **WebDAV**：为基础兼容子集（LOCK 不持久排他、PROPFIND Depth:infinity 按 1 处理、PROPPATCH 空成功），未做 Windows/macOS 客户端互测。
-- **后台常驻服务**：`bin/worker.php`、`bin/schedule-jobs.php`、`bin/monitor.php --alert` 需由部署方配置守护/cron，否则队列任务、过期清理与告警不会自动运行。
-- **密钥轮换**：已支持 `app_keys` 旧密钥环与集中配置，但历史加密数据（加密 ID/旧分享配置/旧票据）重加密需单独评估执行。
-- **安全复测**：本轮为自动化探针 + 静态门禁复测并归档（`docs/qa/security-retest.json`），不等同于人工渗透测试；动态渗透与支付/对象存储生产联调仍建议上线前安排。
-- **上传上限**：单文件默认 100 MB（后台「上传限制」可配 1~10240 MB）、5 MB/分片；匿名访客单文件 5 MB 且下载限速档 25 KB/s；超过 10 GB 需调整分片策略并重新评估对象存储限制。
-- **监控存储**：分钟桶保留 7 天，存 Redis；持久化长期监控请对接 `?format=json` 或 webhook。
+## 13. 变更影响面与排障
+
+### 13.1 配置项影响面
+
+| 变更项 | 立即影响 | 需要同步确认 |
+|---|---|---|
+| `private/config.php` 的 `app_key` / `api_token` / `pay_key` | 加密编号、票据签名、接口令牌、支付配置解密 | 历史加密数据需评估轮换；`app_keys` 保留旧密钥可灰度切换票据校验 |
+| `private/settings.php` 的 `redis_pz` | 会话、限流、上传会话、下载租约、队列与监控桶 | 连接变更后旧令牌与上传会话可能失效，用户需重新登录 |
+| `private/settings.php` 的 `upload_limit.max_mb` | 浏览器直传、代理上传与 WebDAV PUT 的单文件上限 | 不超过对象存储单片上限；已签发未完成上传按签发时上限处理 |
+| `private/settings.php` 的 `website_array.notlogined2` | 访客上传上限 | 与全局上限是同时满足的关系，不是覆盖关系 |
+| `private/settings.php` 的 `speed_download_arr` | 非 VIP 下载限速档位 | 限速档位影响续租次数与租约总量，档位调低后长文件续租次数增加 |
+| `private/settings.php` 的 `monitor` | 告警阈值、冷却与通知地址 | 调整后下一个统计窗口生效 |
+| `rainyun_oss` 或 `CSD_S3_*` 环境变量 | 对象存储端点、桶、凭据与 CA | 桶 CORS 必须允许业务域名的 `PUT/GET/HEAD/OPTIONS` 与 `Range` 头 |
+
+### 13.2 常见故障与处置
+
+| 现象 | 判断依据 | 处置 |
+|---|---|---|
+| 下载请求返回 503 | 响应 `success=false` 且 HTTP 503 | 控制面依赖的缓存服务不可用；恢复后客户端重新发起首次鉴权，不要复用旧票据 |
+| 下载请求返回 401 | 票据无效、过期或主体不匹配 | 丢弃票据，重新申请；跨设备或匿名/登录切换会触发主体绑定校验 |
+| 下载请求返回 409 | 响应含 `expected` 字段 | 分片偏移与已授权区间不衔接；按 `expected` 重试或重新鉴权 |
+| 下载地址 403 | 带 `Range` 请求被拒绝 | 地址 60 秒有效，且 `Range` 必须与服务签发的区间完全一致；重新申请租约 |
+| 上传在 `complete` 阶段报缺片 | 响应含 `missing` / `mismatched` | 补传缺失片后再次提交完成；仍失败可用 `abort:true` 中止并重新上传 |
+| 登录页提示邮箱验证不可用 | 页面提示“邮箱验证暂不可用” | 使用账号密码登录；邮箱验证需要对应的收件扩展与邮件配置 |
+| 后台监控部分数据不可用 | 监控页提示部分数据暂不可用 | 不影响文件读写；检查缓存服务与后台任务运行状态 |
+| 访问 `/install/` 被拦截 | 存在 `install.lock` | 这是预期行为；如需重装先备份数据并移除锁文件 |
+
+### 13.3 数据权威与可重建边界
+
+- **数据库是资源与业务的权威来源**：文件与目录条目、归属、配额、订单、分享与审计记录以数据库为准。对象存储中的字节是文件内容权威来源；数据库记录的大小字段保留 6 位小数，与对象实际字节存在不超过 1 KB 的换算误差，下载鉴权按此容差处理。
+- **缓存服务中的状态可重建**：会话、限流窗口、上传会话、下载租约进度与限速令牌、队列与监控分钟桶均可丢失后重建。清理缓存会导致用户重新登录、未完成上传失效，但不会损坏已落库的文件。
+- **后台任务是最终一致性的组成部分**：ZIP 打包、回收站到期清理、缩略图生成、审计补写与订单对账由 `bin/worker.php` 承载。守护进程未运行时，这些动作不会自动完成。
+- **审计双写有回退通道**：写库失败时落 `audit-fallback.jsonl`，由 `FlushAuditFallbackJob` 或 `bin/audit-search.php` 补写；排障时应同时检查数据库与回退文件。
 
 ---
 
-## 14. 版本与文档
+## 14. 接手者上手路径
 
-- 架构与安全基线：P0 安全止血、P1 体验/品牌重构、P2 架构收敛、P3 功能补齐、第五轮 S3 真实链路与 DPTL 后端、第六轮浏览器 DPTL 接入 + 监控告警 + 依赖/死代码治理 + 安全复测与回归归档。
-- 逐任务证据与操作记录：`docs/OPTIMIZATION-ROADMAP.md`（§8 任务卡、§12 执行记录）。
-- QA 产物：`docs/qa/ui-audit.json`、`docs/qa/security-retest.json`、`docs/qa/screenshots/`、`docs/qa/baseline/`。
-- 在线 API 文档：`/api-docs.php`。
+1. 阅读 §2 运行环境与 §4 请求链路，确认站点根目录指向 `public/`，`private/` 与 `storage/` 不在 Web 可访问路径下。
+2. 按 §6 完成安装或升级，确认 `install.lock` 存在，并配置 `worker.php` 守护与两个定时任务。
+3. 在测试库执行 `php tests/run-all.php` 建立基线（脚本会清空测试库业务表，严禁对生产库运行）。
+4. 按 §7 核对生产密钥已由环境变量覆盖，确认 `private/s3.local.php`、`private/certs/` 未公开。
+5. 修改功能前先查 §5 的传输契约与 §8 的安全设计；涉及上传/下载改动时，同时跑 `p4-e2e.cjs` 与 `p4-dptl-e2e.cjs`。

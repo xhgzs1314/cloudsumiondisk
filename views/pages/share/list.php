@@ -9,7 +9,7 @@ $bkg2 = $pd['bkg2'];
       <h1 id="share-title" style="font-size:clamp(28px,4vw,40px);margin-top:10px"><?= e($pd['title']) ?></h1>
       <p style="margin-top:var(--space-3)">由档案主人交付查阅。清单如下，取阅前请留意公告。</p>
       <div class="ui-row" style="justify-content:center;margin-top:var(--space-5)">
-        <span class="micro-label" style="color:rgba(246,242,233,.6)">REFERENCE <?= e($pd['pathid']) ?></span>
+        <span class="micro-label" style="color:rgba(246,242,233,.6)">卷宗编号 <?= e($pd['pathid']) ?></span>
         <div class="barcode" aria-hidden="true" style="filter:invert(1)"></div>
       </div>
     </section>
