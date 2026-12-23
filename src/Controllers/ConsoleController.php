@@ -8,8 +8,10 @@ use App\Http\HttpException;
 use App\Http\Request;
 use App\Repositories\DirectoryRepository;
 use App\Repositories\FileRepository;
+use App\Repositories\MultiKeyRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
+use App\Services\MultiKeyService;
 use App\Services\QuotaService;
 use App\Services\ShareService;
 use App\Support\Crypto;
@@ -157,6 +159,9 @@ final class ConsoleController extends Controller
                 static fn (array $file): bool => (int)($file['starred'] ?? 0) === 1
             ));
         }
+        $mkRepo = new MultiKeyRepository();
+        $mkMap = $mkRepo->activeForFiles(array_map(static fn (array $f): string => (string)$f['id'], $listing['files']));
+        $mkViewMap = [];
         foreach ($listing['files'] as &$file) {
             $file['enc_id'] = Crypto::encodeId((string)$file['id']);
             $file['tag_list'] = ($file['tags'] ?? '') !== '' ? explode(',', (string)$file['tags']) : [];
@@ -164,6 +169,9 @@ final class ConsoleController extends Controller
             $file['remark'] = (string)($file['remark'] ?? '');
             $file['starred'] = (int)($file['starred'] ?? 0);
             $file['hide_in_space'] = (int)($file['hide_in_space'] ?? 0);
+            $mkView = isset($mkMap[(string)$file['id']]) ? MultiKeyService::policyView($mkMap[(string)$file['id']]) : null;
+            $file['mk'] = $mkView;
+            $mkViewMap[(string)$file['enc_id']] = $mkView;
         }
         unset($file);
         $dirRepo = new DirectoryRepository();
@@ -173,6 +181,7 @@ final class ConsoleController extends Controller
             'uiActive' => 'upload',
             'folders' => $listing['folders'],
             'files' => $listing['files'],
+            'mkPolicies' => $mkViewMap,
             'starOnly' => $starOnly,
             'allFolders' => $dirRepo->listAllActive($uid),
             'pageScripts' => [
@@ -183,6 +192,8 @@ final class ConsoleController extends Controller
                 '/ast/console-file.js',
                 '/ast/ui/preview.js',
                 '/ast/ui/console-p3.js',
+                '/ast/ui/multikey-client.js',
+                '/ast/ui/multikey.js',
             ],
             'bodyClass' => 'ui-page',
         ]), 'app');

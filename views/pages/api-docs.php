@@ -254,8 +254,89 @@ curl -u 用户名:密码 -T ./report.txt \
       </div>
     </section>
 
+    <section class="dossier" id="multikey">
+      <div class="section-head"><span class="section-head__num">08</span><h2>多匙接入（MultiKey V1）</h2></div>
+      <p class="ui-muted ui-text-sm" style="margin-top:var(--space-3)">多匙为单个文件提供「双独立公钥 + 互谓不透明 + 下载端现场一次性合成」的接入协议：A 半规则根 <code>pk_A</code> 由开发者在控制台为文件配置（<code>sk_A</code> 仅开发者离线持有，用于预签渠道证书 <code>A_attest</code>）；B 半见证根 <code>pk_B</code> 由独立见证签名服务保管 <code>sk_B</code> 并现场签发票据 <code>B_token</code>；下载端持有渠道私钥 <code>sk_c</code>，现场对互谓 transcript 签名生成一次性 <code>proof</code>。放行当且仅当 <code>P_A ∧ P_B</code> 同时成立；算法族与衍生位码公开可推导，不构成安全边界，阻断离线伪造的是双根分离与现场一次性票据。</p>
+      <p class="ui-muted ui-text-sm" style="margin-top:var(--space-3)">完整字段定义、canonical JSON 规则、<code>feat</code> 四种方案、错误与重试策略、轮换撤销说明及 Python / Rust 参考实现见 <a href="/multikey-docs.php">多匙接入开发指南</a>。</p>
+      <div class="ui-table-wrap" style="margin-top:var(--space-4)">
+        <table class="ui-table">
+          <thead><tr><th scope="col">端点</th><th scope="col">鉴权 / 请求</th><th scope="col">说明 / 返回</th></tr></thead>
+          <tbody>
+            <tr><td class="ui-nowrap"><code>GET /files/mk-challenge.php</code></td><td>同源；query <code>f, ch, pk_c</code></td><td><code>f</code> 为加密文件编号，<code>ch</code> 为渠道标识，<code>pk_c</code> 为 base64url(32B Ed25519 公钥)。返回 <code>{challenge, kid_a, kid_b, pk_a, family, algo{featureScheme,offsetModulus,offsetStride,complexity}, S, B_token, expires_at, server_time, ttl:60}</code>；<code>pk_a</code> 为当前文件公开策略公钥，<code>server_time</code> 供客户端校准 <code>proof.ts</code>；<code>B_token</code> 由独立见证签名服务现场签发，TTL 60 秒。</td></tr>
+            <tr><td class="ui-nowrap"><code>POST /files/mk-auth.php</code></td><td>同源 + CSRF；JSON <code>{f, ch, challenge, B_token, cert, proof, pwd?}</code></td><td>一次认证：验证 <code>P_A ∧ P_B</code> 与互谓 proof → 原子核销 challenge/B_token → 进入既有下载校验（提取码、访客次数、流量计费、限速档位均保留）。成功返回与现有租约首次签发同构的 <code>{success, mode, ticket, name, size, offset, leases, wait_ms, eof, ...}</code>，可直接交给 <code>CSDTransfer</code> 续租下载。可选 <code>pwd</code> 透传原有提取码校验。</td></tr>
+            <tr><td class="ui-nowrap"><code>POST /console/multikey/config.php</code></td><td>控制台会话 + CSRF；<code>{f, pk_a, pk_b}</code> 或 <code>{f, op:"disable"}</code></td><td>为文件保存/轮换双公钥（同事务旧策略停用、新策略启用，硬切换）或停用当前策略；归属取服务端会话，忽略请求体中的 uid。</td></tr>
+            <tr><td class="ui-nowrap"><code>POST /console/multikey/rotate.php</code></td><td>控制台会话 + CSRF；<code>{f, pk_a, pk_b}</code></td><td>显式轮换双公钥；换任一公钥后旧凭证立即失效，需重新发布客户端证书与公钥。</td></tr>
+            <tr><td class="ui-nowrap"><code>POST /console/multikey/revoke.php</code></td><td>控制台会话 + CSRF；<code>{kid_a, cert_id?, channel_id?, reason?}</code></td><td>撤销指定渠道证书（按 <code>cert_id</code> 或 <code>channel_id</code> 二选一），只影响该渠道，其余渠道继续可用。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="ui-grid ui-grid--2" style="margin-top:var(--space-5)">
+        <div>
+          <h3 style="font-size:16px">双根与互谓锚点</h3>
+          <ul class="announcement-list">
+            <li><code>kid_a = sha256("csd-mk-v1-kidA|" + pk_A) 前 8 位十六进制</code>；<code>kid_b = sha256("csd-mk-v1-kidB|" + pk_B) 前 8 位</code>，与下载租约票据的 kid 域分隔不同。</li>
+            <li>A 半算法族（公开）：<code>seed = HMAC-SHA256(key=pk_A, "csd-mk-v1-algo|" + file_id + "|" + kid_a)</code>；<code>featureScheme = seed[0] % 4</code>；<code>offsetModulus = 31 + (u16(seed[1..2]) % 97)</code>；<code>offsetStride = 1 + (u16(seed[1..2]) % 13)</code>；<code>complexity = seed[3] % 4 + 1</code>；<code>family = hex(seed[4..7])</code>；<code>rule_bits = hex(seed[8..15])</code>。</li>
+            <li><code>S = sha256(file_id + "|" + ch + "|" + challenge + "|" + pk_c)</code>，由服务端在 challenge 阶段计算并签入 <code>B_token</code>，由下载端签入 <code>proof</code>；<code>file_id</code> 为解密后的文件原始编号（可在 <code>B_token.file_id</code> 读取）。</li>
+            <li><code>cert_id = sha256(canonical(A_attest))</code>（canonical 为键按字典序递归排序、不转义 Unicode 与斜杠的 JSON）；<code>proof</code> 必须同时签入本次 <code>challenge</code>、<code>S</code> 与 <code>cert_id</code>，两半经此互谓交叉锁定。</li>
+            <li><code>feat = Feature(featureScheme, challenge, pk_A, ch, ts, offsetModulus, offsetStride, complexity)</code>：四种确定性 HMAC-SHA256 与整数偏移方案（含 <code>complexity</code> 轮链式加固），服务端独立重算并比对；公开可推导，不是秘密。</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="font-size:16px">证书与现场证明格式</h3>
+          <span class="micro-label">A_ATTEST（离线预签，不含任何会话量）</span>
+          <pre style="margin-top:6px;padding:var(--space-3);overflow:auto;background:var(--surface-2);border:1px solid var(--border)"><code>{
+  "v": 1, "pol_a": "&lt;kid_a&gt;", "ch": "&lt;channel_id&gt;",
+  "pk_c": "&lt;base64url(32B)&gt;", "cap": ["download"],
+  "rule_bits": "&lt;hex&gt;", "nbf": 0, "exp": 0,
+  "caveats": {"file_id": "&lt;file_id&gt;", "max_bytes": 0},
+  "sig_a": "&lt;base64url(sign(sk_A, canonical))&gt;"
+}</code></pre>
+          <span class="micro-label" style="display:block;margin-top:var(--space-3)">PROOF（下载端现场一次性合成）</span>
+          <pre style="margin-top:6px;padding:var(--space-3);overflow:auto;background:var(--surface-2);border:1px solid var(--border)"><code>{
+  "n": "&lt;challenge&gt;", "kid_a": "...", "kid_b": "...",
+  "file_id": "...", "ch": "...", "S": "&lt;hex&gt;",
+  "cert_id": "&lt;hex&gt;", "ts": 1730000000, "feat": "&lt;hex64&gt;",
+  "sig": "&lt;base64url(sign(sk_c, canonical(proof无sig)))&gt;"
+}</code></pre>
+          <p class="ui-muted ui-text-xs" style="margin-top:var(--space-3)"><code>B_token</code> 由独立见证服务对 <code>{v,pol_b,file_id,ch,n,S,exp}</code> 签名（<code>sig_b</code>），TTL 60 秒、一次性核销；<code>proof.ts</code> 允许 ±300 秒时钟偏差；<code>caveats.weak_ip</code>/<code>weak_ua</code> 为 8 位十六进制弱绑定，仅在不一致时记录异常审计，不硬拒。</p>
+        </div>
+      </div>
+      <div class="ui-grid ui-grid--2" style="margin-top:var(--space-5)">
+        <div>
+          <h3 style="font-size:16px">接入错误码</h3>
+          <div class="ui-table-wrap">
+            <table class="ui-table">
+              <thead><tr><th scope="col">状态</th><th scope="col">场景</th><th scope="col">受控文案</th></tr></thead>
+              <tbody>
+                <tr><td class="ui-nowrap">401</td><td>任一半验签失败 / 证书无效 / 算法族或 feat 不匹配 / 无策略配置 / S 或 cert_id 不一致</td><td>接入凭证未通过验证</td></tr>
+                <tr><td class="ui-nowrap">403</td><td>证书或渠道已撤销 / 策略已停用 / caveat 约束不满足</td><td>接入凭证已不可用</td></tr>
+                <tr><td class="ui-nowrap">409</td><td>challenge 或 B_token 已核销、过期</td><td>接入验证已过期，请重试（SDK 默认自动重取 challenge 重试一次）</td></tr>
+                <tr><td class="ui-nowrap">429</td><td>challenge / 见证签发 / 认证请求触发限流</td><td>接入请求过于频繁，请稍后再试</td></tr>
+                <tr><td class="ui-nowrap">503</td><td>Redis 或独立见证签名服务不可达（不降级、不本地兜底签发）</td><td>接入服务暂时不可用，请稍后再试</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 style="font-size:16px">浏览器端 SDK</h3>
+          <p class="ui-muted ui-text-sm">页面引入 <code>/ast/ui/multikey-client.js</code> 后：</p>
+          <pre style="margin-top:8px;padding:var(--space-3);overflow:auto;background:var(--surface-2);border:1px solid var(--border)"><code>const lease = await MultiKey.authenticate({
+  f: "ENCRYPTED_FILE_ID", ch: "channel-1",
+  cert: aAttest, sk_c: "base64url sk_c"
+});
+// 或直接走既有租约下载链路（CSDTransfer）：
+await MultiKey.download({ f, ch, cert, sk_c, pwd: "" });
+
+// 认证失败为结构化错误：err.status / err.code / err.retryable / err.message
+try { await MultiKey.authenticate({ f, ch, cert, sk_c }); }
+catch (err) { console.error(err.code, err.retryable, err.message); }</code></pre>
+          <p class="ui-muted ui-text-xs" style="margin-top:var(--space-3)"><code>pk_a</code> 由 challenge 响应公开下发，SDK 默认无需手填；如显式传入则校验与策略一致。409 过期会按 <code>maxAttempts</code>（默认 2，范围 1~3）自动重新取 challenge 重试，<code>proof.ts</code> 以服务端 <code>server_time</code> 为基准校准。控制台文件设置弹窗「接入策略」区块可配置/轮换/停用双公钥并撤销渠道证书，状态栏显示 <code>file_id</code> 供离线签发证书；<code>sk_A</code> 由开发者保管、<code>sk_B</code> 由独立见证服务保管、<code>sk_c</code> 由下载端持有，本站只存两个公钥。换任一公钥会使全部既有客户端凭证失效，需要重新发布客户端。</p>
+        </div>
+      </div>
+    </section>
+
     <section class="dossier dossier--accent" id="examples">
-      <div class="section-head"><span class="section-head__num">08</span><h2>调用示例</h2></div>
+      <div class="section-head"><span class="section-head__num">09</span><h2>调用示例</h2></div>
       <div class="ui-grid ui-grid--2" style="margin-top:var(--space-4)">
         <div>
           <span class="micro-label">HTTP / CURL</span>

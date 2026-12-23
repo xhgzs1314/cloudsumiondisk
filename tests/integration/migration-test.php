@@ -73,7 +73,7 @@ function tableNames(PDO $pdo, string $db): array
     return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
-$expectedTables = ['cdk', 'dic', 'files', 'orders', 'report', 'user', 'users', 'shares', 'share_spaces', 'share_link_items', 'audit_log', 'migrations'];
+$expectedTables = ['cdk', 'dic', 'files', 'orders', 'report', 'user', 'users', 'shares', 'share_spaces', 'share_link_items', 'audit_log', 'migrations', 'mk_policies', 'mk_revocations'];
 
 // 1. 空库升级
 dropAllTables($pdo, $testDb);
@@ -94,6 +94,10 @@ $shareCols = $pdo->query("SHOW COLUMNS FROM `shares`")->fetchAll(PDO::FETCH_COLU
 check('shares has access count/audience columns', !array_diff(['access_count', 'last_access_at', 'audience', 'updated_at'], $shareCols));
 $spaceCols = $pdo->query("SHOW COLUMNS FROM `share_spaces`")->fetchAll(PDO::FETCH_COLUMN);
 check('share_spaces has personalization columns', !array_diff(['accent', 'layout', 'sort_by', 'show_meta', 'show_notice', 'allow_preview', 'password_hint'], $spaceCols));
+$mkPolicyCols = $pdo->query("SHOW COLUMNS FROM `mk_policies`")->fetchAll(PDO::FETCH_COLUMN);
+check('mk_policies has dual public key columns', !array_diff(['file_id', 'owner_uid', 'kid_a', 'kid_b', 'pk_a', 'pk_b', 'family', 'status', 'created_at', 'rotated_at'], $mkPolicyCols));
+$mkRevokeCols = $pdo->query("SHOW COLUMNS FROM `mk_revocations`")->fetchAll(PDO::FETCH_COLUMN);
+check('mk_revocations has revoke columns', !array_diff(['kid_a', 'cert_id', 'channel_id', 'reason', 'created_at'], $mkRevokeCols));
 
 // 2. 已有数据升级/回滚不丢行
 $pdo->exec("INSERT INTO `user` (`id`,`username`,`password`,`bdmail`,`capacity`,`rate`,`rated`,`capacityed`,`vip`,`qddate`) VALUES ('MIGUSER','mig','x','m@example.com',1,1,0,0,'1970-01-01','1970-01-01')");
@@ -145,11 +149,25 @@ check('re-up 005 restores share spaces/items tables', in_array('share_spaces', $
 $colsUp005 = $pdo->query("SHOW COLUMNS FROM `files`")->fetchAll(PDO::FETCH_COLUMN);
 check('re-up 005 restores files.remark/starred', in_array('remark', $colsUp005, true) && in_array('starred', $colsUp005, true));
 
+// 2.4 006 多匙 V1 双公钥策略/撤销表迁移可下可上、不丢行
+[$code, $out, $err] = runMigrate(['down', '006_multikey_v1', '--database=' . $testDb]);
+check('existing db down 006 exit 0', $code === 0, $out . $err);
+$tablesDown006 = tableNames($pdo, $testDb);
+check('down 006 removes mk_policies/mk_revocations', !in_array('mk_policies', $tablesDown006, true) && !in_array('mk_revocations', $tablesDown006, true));
+check('down 006 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+[$code, $out, $err] = runMigrate(['up', '006_multikey_v1', '--database=' . $testDb]);
+check('existing db re-up 006 exit 0', $code === 0, $out . $err);
+$tablesUp006 = tableNames($pdo, $testDb);
+check('re-up 006 restores mk tables', in_array('mk_policies', $tablesUp006, true) && in_array('mk_revocations', $tablesUp006, true));
+$mkPolicyColsUp = $pdo->query("SHOW COLUMNS FROM `mk_policies`")->fetchAll(PDO::FETCH_COLUMN);
+check('re-up 006 restores dual key columns', in_array('pk_a', $mkPolicyColsUp, true) && in_array('pk_b', $mkPolicyColsUp, true) && in_array('kid_b', $mkPolicyColsUp, true));
+check('re-up 006 keeps existing rows', (int)$pdo->query("SELECT COUNT(*) FROM `user` WHERE id='MIGUSER'")->fetchColumn() === 1);
+
 // 3. 全量回滚 → 重建
 [$code, $out, $err] = runMigrate(['down', 'all', '--database=' . $testDb]);
 check('down all exit 0', $code === 0, $out . $err);
 $tablesAfterDown = tableNames($pdo, $testDb);
-$baseLeft = array_intersect(['user', 'users', 'files', 'dic', 'report', 'cdk', 'orders', 'shares', 'share_spaces', 'share_link_items', 'audit_log'], $tablesAfterDown);
+$baseLeft = array_intersect(['user', 'users', 'files', 'dic', 'report', 'cdk', 'orders', 'shares', 'share_spaces', 'share_link_items', 'audit_log', 'mk_policies', 'mk_revocations'], $tablesAfterDown);
 check('down all removes schema tables', empty($baseLeft), 'left=' . implode(',', $baseLeft));
 [$code, $out, $err] = runMigrate(['up', '--database=' . $testDb]);
 check('re-up from empty exit 0', $code === 0, $out . $err);
@@ -157,7 +175,7 @@ $tablesFinal = tableNames($pdo, $testDb);
 $missingFinal = array_values(array_diff($expectedTables, $tablesFinal));
 check('re-up restores full schema', empty($missingFinal), 'missing=' . implode(',', $missingFinal));
 [$code, $out, $err] = runMigrate(['status', '--database=' . $testDb]);
-check('status lists 6 applied migrations', $code === 0 && substr_count($out, '[x]') === 6, $out);
+check('status lists 7 applied migrations', $code === 0 && substr_count($out, '[x]') === 7, $out);
 
 // 清理测试库表，保持可重复运行
 dropAllTables($pdo, $testDb);

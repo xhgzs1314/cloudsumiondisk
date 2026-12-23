@@ -67,6 +67,37 @@ $starOnly = !empty($starOnly);
               <div class="ui-field"><label class="ui-field__label" for="fileremarknew">备注</label><input class="ui-field__control" type="text" id="fileremarknew" maxlength="200" placeholder="仅自己可见的备注，最多 200 字"></div>
               <label class="ui-check"><input type="checkbox" id="filestarnednew"><span>设为星标</span></label>
               <label class="ui-check"><input type="checkbox" id="filehideinspace"><span>取消在公告空间展示</span></label>
+              <div class="ui-stack" style="gap:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border)">
+                <div>
+                  <span class="micro-label">接入策略 / MULTIKEY</span>
+                  <p class="ui-muted ui-text-xs" style="margin-top:4px">为单个文件配置 A/B 双独立公钥：A 半规则根 pk_A（开发者持有 sk_A 离线预签渠道证书）、B 半见证根 pk_B（独立见证签名服务持有 sk_B 现场签发票据）。本站只存两个公钥，不保存任何私钥。保存后状态栏会显示该文件的接入标识 file_id，供离线签发渠道证书使用。</p>
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="mk-pk-a">A 半规则根公钥 pk_A</label>
+                  <input class="ui-field__control" type="text" id="mk-pk-a" placeholder="base64url 编码的 32 字节 Ed25519 公钥" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="mk-pk-b">B 半见证根公钥 pk_B</label>
+                  <input class="ui-field__control" type="text" id="mk-pk-b" placeholder="base64url 编码的 32 字节 Ed25519 公钥" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="ui-muted ui-text-xs" id="mk-policy-status" role="status">当前未配置接入策略</div>
+                <div class="ui-row" style="flex-wrap:wrap;gap:8px">
+                  <button class="ui-btn ui-btn--soft ui-btn--sm" type="button" id="mk-save-btn">保存 / 轮换策略</button>
+                  <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="mk-disable-btn">停用策略</button>
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="mk-revoke-cert">撤销渠道证书 cert_id（可选）</label>
+                  <input class="ui-field__control" type="text" id="mk-revoke-cert" placeholder="64 位十六进制证书摘要，与下方渠道标识二选一" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="ui-field">
+                  <label class="ui-field__label" for="mk-revoke-channel">或渠道标识 channel_id</label>
+                  <input class="ui-field__control" type="text" id="mk-revoke-channel" placeholder="撤销该渠道下全部证书" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="ui-row" style="flex-wrap:wrap;gap:8px">
+                  <button class="ui-btn ui-btn--ghost ui-btn--sm" type="button" id="mk-revoke-btn">撤销该渠道证书</button>
+                </div>
+                <p class="ui-muted ui-text-xs">sk_A 由开发者保管、sk_B 由独立见证服务保管、sk_c 由下载端持有，本站只存两个公钥；换任一公钥会使全部既有客户端凭证失效，需要重新发布客户端。</p>
+              </div>
             </div>
             <div class="ui-modal__actions">
               <button class="ui-btn ui-btn--ghost" type="button" id="pop2_updatename_folder_falsebtn">关闭</button>
@@ -148,4 +179,5 @@ $starOnly = !empty($starOnly);
         <script>
           var _session_token_encdio = <?= json_encode($session_token_enc, JSON_UNESCAPED_SLASHES) ?>;
           var _csd_uid = <?= json_encode($useridfromphp ?? $uid ?? '', JSON_UNESCAPED_UNICODE) ?>;
+          window.__MK_POLICIES__ = <?= json_encode($mkPolicies ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
         </script>

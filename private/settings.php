@@ -23,10 +23,10 @@ return array (
   ),
   'rainyun_oss' => 
   array (
-    'access_key_id' => '',
-    'access_key_secret' => '',
-    'bucket' => '',
-    'endpoint' => 'https://cn-sy1.rains3.com/',
+    'access_key_id' => '2VA6MFXYEAP1IBVPMD7Z',
+    'access_key_secret' => 'UzaWTSL5D1A9GsWR9Gbtcb4eX6S5Oxv65wHTqTa8',
+    'bucket' => 'yhsnd',
+    'endpoint' => 'https://cn-nb2.rains3.com/',
     'region' => 'rainyun',
   ),
   'setting_regist' => 
@@ -76,7 +76,7 @@ return array (
   ),
   'upload_limit' => 
   array (
-    'max_mb' => 100,
+    'max_mb' => 200,
   ),
   'storage_priority' => 
   array (

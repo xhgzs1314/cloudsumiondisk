@@ -355,17 +355,25 @@
     var received = 0;
     var chunks = [];
     var guard = 0;
+    // 多匙接入（K-08）：允许直接消费 MultiKey.authenticate 返回的租约首包，协议与后续续租不变。
+    var firstPacket = options.leaseFirst || null;
     while (true) {
       if (++guard > 20000) {
         throw new Error('下载异常，请重试。');
       }
-      var response = await fetch('/files/lease.php?' + leaseQuery(options, ticket, offset), {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Accept': 'application/json' }
-      });
-      var data = await readJson(response);
+      var data;
+      if (firstPacket) {
+        data = firstPacket;
+        firstPacket = null;
+      } else {
+        var response = await fetch('/files/lease.php?' + leaseQuery(options, ticket, offset), {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Accept': 'application/json' }
+        });
+        data = await readJson(response);
+      }
       if (!data || !data.success) {
         throw new Error(errorMessage(data, '下载失败，请重试。'));
       }

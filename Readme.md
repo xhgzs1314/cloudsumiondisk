@@ -13,7 +13,8 @@
 - **分享**：分享空间配置数据库化（顶部标题、清单标题、交付凭证与提示、凭证/清单背景、公告、卷首语、页脚落款、主题配色、清单布局、排序方式、元信息/公告展示开关、在线预览开关）；分享链接支持单文件、单目录以及多文件/多目录批量筛选创建，可设置开放对象（所有人/仅登录用户）、有效期、访问密码与 `view`/`download` 权限，已生成的链接可调整开放对象、权限模型、有效期与访问密码，支持撤销、访问计数、过期/撤销状态页。
 - **支付**：易支付下单、异步通知唯一履约（签名校验 + 商品服务端定价 + 订单主键幂等 + 金额校验）、同步回跳只展示、订单对账降级与用户订单页。
 - **管理后台**：馆长登录、配置管理（结构化写入 `private/settings.php`）、用户/文件/举报/CDK/订单、审计检索、运行监控（错误率/5xx/队列/支付通知失败/告警）。
-- **协议与集成**：API Token（`/apicommand/*`）、WebDAV 基础子集（`/dav`）、独立 API 文档 `/api-docs.php`。
+- **多匙接入（MultiKey V1）**：文件级双独立公钥（A 半规则根 `pk_A` + B 半见证根 `pk_B`）互谓不透明认证；A 半由开发者持 `sk_A` 离线预签渠道证书 `A_attest`，B 半由独立见证签名服务（独立进程/密钥域，持有 `sk_B`）现场签发一次性 `B_token`，下载端持渠道 `sk_c` 现场合成一次性 `proof`（锚点 `S`/`cert_id`）；challenge 响应公开下发 `pk_a` 与服务端时间 `server_time` 供客户端独立校准与计算；认证成功返回与现有 DPTL 租约首包同构的结果并复用既有下载/计费/限速链路；支持控制台单文件双公钥配置/轮换/停用（禁止两半同公钥）与渠道证书撤销；浏览器 SDK 支持结构化错误、409 自动重试与服务端时间校准。
+- **协议与集成**：API Token（`/apicommand/*`）、WebDAV 基础子集（`/dav`）、多匙接入（`/files/mk-challenge.php`、`/files/mk-auth.php` 与控制台 `/console/multikey/*`）、独立 API 文档 `/api-docs.php`、多匙开发者接入指南 `/multikey-docs.php`。
 
 ---
 
@@ -42,16 +43,16 @@ public/
 bootstrap.php               自动加载（App\ PSR-4 + vendor/autoload）、常量、错误处理、监控请求生命周期
 src/
   Http/                     Router、Routes（显式路由表）、Request、Response、Middleware、HttpException
-  Controllers/              Home/Main/Auth/Console/ConsoleTool/Share/Download/Lease/Preview/Files/Upload/Token/Api/Admin/Payment/Mail/Install/Dav/Docs/Error/TestHarness
-  Services/                 Auth/File/Upload/UploadSessionStore/DownloadLease/Quota/Share/Search/Preview/RecycleBin/Export/WebDav/EmailCode/Payment(+Payment/EpayCore)/Audit/Mail/Settings/Profile/Cdk/Report/Thumbnail/Monitor
-  Repositories/             PDO 预处理仓储（User/File/Directory/Share/Order/Cdk/Audit/Report）
+  Controllers/              Home/Main/Auth/Console/ConsoleTool/Share/Download/Lease/Preview/Files/Upload/Token/Api/Admin/Payment/Mail/Install/Dav/Docs/Error/TestHarness/MultiKey
+  Services/                 Auth/File/Upload/UploadSessionStore/DownloadLease/Quota/Share/Search/Preview/RecycleBin/Export/WebDav/EmailCode/Payment(+Payment/EpayCore)/Audit/Mail/Settings/Profile/Cdk/Report/Thumbnail/Monitor/MultiKeyService/MultiKeyWitnessClient
+  Repositories/             PDO 预处理仓储（User/File/Directory/Share/Order/Cdk/Audit/Report/MultiKey）
   Storage/                  StorageInterface、LocalStorage、S3Storage、RangeSignatureV4、StorageManager
   Jobs/                     Redis 队列 Queue、Worker、任务：CleanupUploads/CleanupTempFiles/CleanupTrash/FlushAuditFallback/ReconcileOrders/GenerateThumbnail/BuildZip
-  Support/                  Config/Settings/Database/RedisClient/Logger/ErrorHandler/Session/Csrf/SilentAuth/Security/Validator/Password/Challenge/Crypto/RateLimiter/ConfigWriter/View/Metrics
+  Support/                  Config/Settings/Database/RedisClient/Logger/ErrorHandler/Session/Csrf/SilentAuth/Security/Validator/Password/Challenge/Crypto/RateLimiter/ConfigWriter/View/Metrics/MultiKeyCrypto
 views/
   layouts/                  public / app（控制台）/ admin 三套布局
   partials/                 header/footer/sidebar-console/sidebar-admin/empty/loading/toast
-  pages/                    全部页面（落地页/首页/认证/控制台/分享/分享链接/后台/错误/安装/API 文档/结果页）
+  pages/                    全部页面（落地页/首页/认证/控制台/分享/分享链接/后台/错误/安装/API 文档/多匙指南/结果页）
 private/                    配置与日志（Web 根外，勿入库真实密钥）
   config.php                app_key / api_token / pay_key / redis / app_keys / security / logs
   db.php                    数据库连接
@@ -61,9 +62,10 @@ private/                    配置与日志（Web 根外，勿入库真实密钥
   s3.local.php              本机 S3 测试凭据（仅 tools 使用，忽略）
   logs/                     应用/审计/测试日志（忽略）
 storage/                    Web 根外运行数据（uploads 本地文件、thumbnails、exports、test-tmp 等，按部署备份）
-migrations/                 可逆迁移（初始表、支付幂等、架构收敛、功能补齐、公告空间展示开关、分享空间数据库化/分享链接多对象/文件备注星标、schema.sql、migrate.php）
-bin/                        worker.php、schedule-jobs.php、monitor.php、queue-status.php、audit-search.php
+migrations/                 可逆迁移（初始表、支付幂等、架构收敛、功能补齐、公告空间展示开关、分享空间数据库化/分享链接多对象/文件备注星标、多匙 V1 双公钥策略/撤销表、schema.sql、migrate.php）
+bin/                        worker.php、schedule-jobs.php、monitor.php、queue-status.php、audit-search.php、mk-keygen.php（多匙离线 keygen/channel/cert）、mk-witnessd.php（独立见证签名服务）
 tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPTL 压测、清理与基线归档）
+examples/multikey/          Python/Rust 多匙客户端参考实现（channel/cert/auth，含独立公开派生规则与租约下载）
 ```
 
 ---
@@ -111,6 +113,18 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 - 非 S3 文件返回 `mode=proxy` 与代理地址（`/files/?...` 或 `/shared/<token>/download`），浏览器自动回退原代理下载。
 - 浏览器：控制台下载按钮（`console-file.js`）、分享空间下载（`godi.js`）、分享链接下载按钮（`transfer.js` 自动接管 `[data-lease-download]`）均已切换为租约优先；匿名访客仍受“5 MB 单文件 + 25 KB/s 限速档”限制，普通非 VIP 登录用户按下载档位限速。
 
+### 5.3 多匙接入（MultiKey V1）
+
+核心是「A/B 双独立公钥根 + `S`/`cert_id` 互谓交叉锁定 + 下载端现场一次性合成 proof」，是取得现行 DPTL 租约的**前置认证**，不改票据核心、租约协议、Range 签名与 S3 交付；认证成功返回与 `/files/lease.php` 首次签发同构的首包，可无缝交给 `CSDTransfer`。
+
+- **三方与密钥分离**：A 半规则根 `pk_A` 由开发者在控制台配置（`sk_A` 仅开发者离线持有，用 `bin/mk-keygen.php cert` 预签不含会话量的 `A_attest` 渠道证书）；B 半见证根 `pk_B` 配到文件策略，`sk_B` 只存在独立见证签名服务进程（`php -S 127.0.0.1:8130 bin/mk-witnessd.php`，密钥来自 `CSD_MK_WITNESS_SK_FILE` 独立密钥库或 `CSD_MK_WITNESS_SK_B` 环境变量）；下载端只持有渠道私钥 `sk_c`（`bin/mk-keygen.php channel` 生成，多个渠道 = 多把钥匙）；本站数据库 `mk_policies` 只存 `pk_a/pk_b` 与状态，`mk_revocations` 只存撤销记录。
+- **认证链路**：`GET /files/mk-challenge.php?f&ch&pk_c`（响应含 `challenge`、`kid_a`、`kid_b`、`pk_a`、`family`、`algo`、`S`、`B_token`、`expires_at`、`server_time`、`ttl:60`，服务端经窄接口向独立见证服务取 `B_token`，Redis 一次性记录 challenge/B_token，TTL 60s）→ 下载端现场计算 `S`/`cert_id`/`feat` 并用 `sk_c` 签 `proof` → `POST /files/mk-auth.php`（验证式 1~7：查策略 → 验 `P_B` → 验 `P_A` → 验 proof → 重算 feat → Redis Lua 原子核销 → 弱绑定异常审计 → 调用既有下载校验签发租约首包）。错误码统一受控中文：401 接入凭证未通过验证 / 403 接入凭证已不可用 / 409 接入验证已过期，请重试 / 429 接入请求过于频繁，请稍后再试 / 503 接入服务暂时不可用，请稍后再试；Redis 或见证服务不可达时受控 503，**绝不降级、绝不由主应用本地兜底签发 `B_token`**。
+- **算法族与特征**：A 半算法族、衍生位码与 `feat` 公开可推导（`src/Support/MultiKeyCrypto.php` 与浏览器 SDK `public/ast/ui/multikey-client.js` 逐字节一致），不构成安全边界；真正阻断离线伪造的是双根分离与 B 半现场一次性票据。A/B 双根互不派生、互不背书；配置时禁止 `pk_a` 与 `pk_b` 相同；`kid_a`/`kid_b` 使用独立域前缀 `csd-mk-v1-kidA|`/`csd-mk-v1-kidB|`。`A_attest` 仅接受 `cap=["download"]` 与受控的 `caveats` 字段类型。
+- **控制台**：文件管理 → 设置弹窗「接入策略」区块可配置/轮换双公钥（硬切换，旧凭证立即失效）、停用策略、按 `cert_id` 或 `channel_id` 撤销单渠道证书；保存后状态栏显示 `file_id`（用于离线签发证书）与 `kid_a/kid_b/family`；换任一公钥后需重新发布客户端证书。UI 明示「sk_A 由开发者保管、sk_B 由独立见证服务保管、sk_c 由下载端持有，本站只存两个公钥」。
+- **浏览器 SDK**：`public/ast/ui/multikey-client.js` 暴露 `MultiKey.authenticate({f, ch, cert, sk_c, pk_a?, pwd?, csrfToken?, maxAttempts?})` 与 `MultiKey.download(...)`（认证后把租约首包交给既有 `CSDTransfer.download({leaseFirst})` 完成下载）；`pk_a` 由 challenge 响应公开下发，默认无需传入（显式传入时校验与策略一致），`cert` 为 `A_attest` 对象或 JSON 字符串，`sk_c` 为渠道私钥 base64url。`proof.ts` 使用服务端 `server_time` 校准；错误为带 `status/code/retryable/message` 的结构化错误；遇 409 默认自动重新获取 challenge 重试一次（`maxAttempts` 1~3）；429/503 标记可退避重试但不自动循环。
+- **审计动作**：`mk_challenge`、`mk_btoken`、`mk_auth_ok`、`mk_auth_fail`、`mk_rotate`、`mk_revoke`、`mk_anomaly`（弱绑定变化只记异常不硬拒）。
+- **路由**：`GET /files/mk-challenge.php`（same-origin）、`POST /files/mk-auth.php`（same-origin + csrf）、`POST /console/multikey/{config,rotate,revoke}.php`（console + csrf）；详细契约见 `/multikey-docs.php`（完整开发者接入指南）与 `/api-docs.php` 多匙接入章节。
+
 ---
 
 ## 6. 安装与部署
@@ -149,6 +163,8 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 | `pay_key` | 支付配置加解密 | `CLOUD_PAY_KEY` |
 | `redis` | Redis 连接（host/port/password） | `CLOUD_REDIS_HOST/PORT/PASSWORD` |
 | `security.allow_preview_harness` | 测试预览开关（生产保持 `false`） | — |
+| `multikey_witness_url` | 多匙独立见证签名服务地址（默认 `http://127.0.0.1:8130/sign`） | `CSD_MK_WITNESS_URL` / `MULTIKEY_WITNESS_URL` |
+| `multikey_witness_token` | 可选，主应用调用见证服务的共享令牌（请求头 `X-MK-Witness-Token`） | `CSD_MK_WITNESS_TOKEN` / `MULTIKEY_WITNESS_TOKEN` |
 | `logs.dir` | 日志目录（默认 `private/logs`） | — |
 
 > 仓库内 `private/config.php` 与 `private/settings.php` 含有历史默认占位密钥（用于兼容既有加密数据与本地测试）。**生产部署必须通过环境变量覆盖 `CLOUD_APP_KEY`、`CLOUD_API_TOKEN`、`CLOUD_PAY_KEY`、`CLOUD_REDIS_PASSWORD`，并在评估历史加密数据后执行密钥轮换**。`private/s3.local.php`、`private/certs/`、`storage/s3-bench/`、`storage/test-*`、`private/logs/` 已列入 `.gitignore`。
@@ -213,7 +229,8 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 ## 10. API 文档
 
-- 在线文档：`GET /api-docs.php`（或 `/apidoc.php`），包含：鉴权方式（控制台会话 / API Token / WebDAV Basic / 分享访问密码）、JSON 响应结构与状态码、`/apicommand/*` 接口表、上传（代理 + 直传 DPTL）、下载（代理 + 租约 DPTL，含分享链接租约）、分享链接、WebDAV、限流规则与 curl/JS 示例。
+- 在线文档：`GET /api-docs.php`（或 `/apidoc.php`），包含：鉴权方式（控制台会话 / API Token / WebDAV Basic / 分享访问密码）、JSON 响应结构与状态码、`/apicommand/*` 接口表、上传（代理 + 直传 DPTL）、下载（代理 + 租约 DPTL，含分享链接租约）、分享链接、WebDAV、多匙接入概要（A/B 双独立公钥、算法族/`S`/`cert_id`/`feat` 派生、`A_attest`/`proof` 格式、控制台配置/轮换/撤销端点、错误码与浏览器 SDK）、限流规则与 curl/JS 示例。
+- 多匙完整开发者接入指南：`GET /multikey-docs.php`，逐字段说明编码与 canonical JSON、公开派生公式、`A_attest`/`B_token`/`proof` 契约、challenge/auth/控制台接口、失败提示与重试、轮换撤销、非浏览器会话要求、浏览器 SDK 结构化错误以及 Python/Rust 参考实现用法；§11 提供受控下载 `GET /multikey-docs/download.php?type=python|rust|all`（Python 单文件、Rust 源码 zip、全部示例 zip，白名单读取 Web 根外源码，非法 type/路径穿越 404）。
 - 常用入口：
   - API Token 由登录后控制台页面下发（页面内 `_session_token_encdio`）；`/apicommand/*` 请求体传 `token`，服务端绑定 uid。
   - 上传：`POST /upload/init` → 分片 PUT 预签名 URL → `POST /upload/complete`（或代理 `POST /upload/`）。
@@ -227,9 +244,9 @@ tests/                      unit/、integration/、e2e/、tools/（Mock S3、DPT
 
 ### 11.1 需要备份
 
-1. **数据库**：`mysqldump --single-transaction --routines --triggers <db> > backup.sql`（包含 `user/files/dic/shares/share_link_items/share_spaces/orders/cdk/report/audit_log/migrations` 等）。
+1. **数据库**：`mysqldump --single-transaction --routines --triggers <db> > backup.sql`（包含 `user/files/dic/shares/share_link_items/share_spaces/orders/cdk/report/audit_log/migrations` 与多匙 `mk_policies/mk_revocations` 等）。
 2. **本地文件与生成物**：`storage/uploads/`（本地存储对象；旧版分享空间文件配置已迁移至数据库，如仍存在可保留备份）、`storage/thumbnails/`（可重建，建议保留）、`storage/sharingconfigure/`（若存在）、`storage/exports/`（临时包可忽略）。
-3. **配置与密钥**：`private/config.php`、`private/db.php`、`private/settings.php`、`private/profile.php`、`private/certs/`（若使用自定义 CA）、实际生效的环境变量清单（密钥不得写入工单/仓库）。
+3. **配置与密钥**：`private/config.php`、`private/db.php`、`private/settings.php`、`private/profile.php`、`private/certs/`（若使用自定义 CA）、实际生效的环境变量清单（密钥不得写入工单/仓库）。多匙的 `sk_A`（开发者侧离线保管）、`sk_c`（客户端渠道密钥）与 `sk_B`（独立见证服务密钥库，如 `CSD_MK_WITNESS_SK_FILE` 指向的文件）**不进入**主应用数据库与 `private/` 主配置；`sk_B` 只由独立见证服务所在信任域单独保护与备份。
 4. **代码版本**：当前工作区快照与 `composer.lock`（若重新部署执行 `composer install --no-dev --optimize-autoloader`）。
 
 > Redis 保存会话、限流、上传会话、租约令牌、队列与监控桶，均可在故障后重建；**不要在运行中把 Redis 与数据库混作唯一数据源**。备份时无需备份 Redis，但恢复后用户需重新登录。
@@ -265,7 +282,7 @@ php tests/run-all.php
 ### 12.2 专项命令
 
 ```bat
-:: UI 视觉/无障碍审计（30 页 × 3 视口 × 明/暗 = 180 截图 + 5 交互 = 185 用例；截图输出 docs/qa/screenshots，报告 docs/qa/ui-audit.json）
+:: UI 视觉/无障碍审计（31 页 × 3 视口 × 明/暗 = 186 截图 + 5 交互 = 191 用例；截图输出 docs/qa/screenshots，报告 docs/qa/ui-audit.json）
 php -S 127.0.0.1:8123 -t public tests/e2e/router.php
 php tests/e2e/seed.php
 node tests/e2e/ui-audit.cjs
@@ -273,7 +290,20 @@ node tests/e2e/ui-audit.cjs
 :: DPTL 浏览器直传/租约下载（离线 Mock S3，自动起停 18124/18125 并清理测试对象）
 node tests/e2e/p4-dptl-e2e.cjs
 
-:: 真实 S3 浏览器直传/租约下载实测（读取本机忽略文件 private/s3.local.php，不写日志/报告密钥）
+:: 多匙 V1 全流程 E2E（自动起停 18126/18127/18128 与独立见证服务，含 pk_a 下发/时钟校准/409 重试/轮换/撤销/停机 503 与清理）
+node tests/e2e/multikey-v1-e2e.cjs
+
+:: 真实 OSS/S3 多匙全流程 E2E（读取 private/s3.local.php，自动上传并清理测试对象，校验无残留）
+set MK_REAL_S3=1 && node tests/e2e/multikey-v1-e2e.cjs
+
+:: 多匙 V1 单元/集成测试 T-01~T-18
+php tools/phpunit.phar --configuration phpunit.xml --filter MultiKeyV1Test
+
+:: 多匙 Python/Rust 跨语言示例验证（自动起停应用/Mock S3/独立见证服务，校验逐字节下载与负向错误）
+cargo build --release --manifest-path examples/multikey/rust/Cargo.toml
+node tests/e2e/multikey-lang-examples.cjs
+
+:: 真实 S3 浏览器直传/租约下载实测
 set P4_REAL_S3=1 && node tests/e2e/p4-dptl-e2e.cjs
 
 :: 安全复测（输出 docs/qa/security-retest.json）
@@ -294,8 +324,9 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 
 ### 12.3 测试数据说明
 
-- `tests/tools/mock-s3.php` 是测试用最小 S3 服务，数据位于 `storage/test-mock-s3/`（已忽略，测试结束删除）。
+- `tests/tools/mock-s3.php` 是测试用最小 S3 服务，数据位于 `storage/test-mock-s3/`。
 - `tests/tools/p4-cleanup.php` 负责删除 `p4dptl-`/`p4local-` 前缀测试文件、分享链接与对象，快照/恢复用户容量与已用流量；`--clear-rl` 清理测试限流窗口。
+- `tests/tools/mk-e2e-prep.php` 负责准备/清理多匙 E2E 测试文件 `MKV1E2E`（支持 `--real --payload` 上传到真实 S3 并在清理时校验对象已删除）、`--set-policy` 写入测试策略、演示账号与 `mk_policies/mk_revocations`、`csd:mk:*` 临时状态；不触碰其它业务数据。
 - `tests/e2e/router.php` 定义 `CSD_TEST_HARNESS=true` 并启用 `/tests/e2e/*-preview.php` 视觉预览路由；生产入口 `public/index.php` 不定义该常量，相关路由 404。
 
 ---
@@ -315,6 +346,8 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 | `private/settings.php` 的 `speed_download_arr` | 非 VIP 下载限速档位 | 限速档位影响续租次数与租约总量，档位调低后长文件续租次数增加 |
 | `private/settings.php` 的 `monitor` | 告警阈值、冷却与通知地址 | 调整后下一个统计窗口生效 |
 | `rainyun_oss` 或 `CSD_S3_*` 环境变量 | 对象存储端点、桶、凭据与 CA | 桶 CORS 必须允许业务域名的 `PUT/GET/HEAD/OPTIONS` 与 `Range` 头 |
+| `CSD_MK_WITNESS_URL`（或 `multikey_witness_url`）/ `CSD_MK_WITNESS_TOKEN` | 多匙 challenge 向独立见证签名服务取 `B_token` 的地址与可选共享令牌 | 生产需与主应用分进程部署；服务不可达时多匙接口受控 503 不降级；`sk_B` 只存在于见证服务密钥库/环境变量（`CSD_MK_WITNESS_SK_FILE`/`CSD_MK_WITNESS_SK_B`），不入库、不进主应用配置 |
+| 文件接入策略（控制台「接入策略」：`pk_A`/`pk_B`、轮换、停用、渠道撤销） | 仅影响该文件的多匙认证；轮换/停用立即生效（硬切换，无宽限期）；撤销按 `cert_id` 或 `channel_id` 只影响对应渠道 | 更换任一公钥后旧客户端凭证立即失效，需重新签发证书并发布客户端；策略与撤销记录是权威数据，缓存中的 challenge/B_token 记录可重建；真实凭据（`sk_A/sk_B/sk_c`）不属于本站数据 |
 
 ### 13.2 常见故障与处置
 
@@ -327,6 +360,9 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 | 上传在 `complete` 阶段报缺片 | 响应含 `missing` / `mismatched` | 补传缺失片后再次提交完成；仍失败可用 `abort:true` 中止并重新上传 |
 | 后台已设 OSS 优先但上传走了本地代理 | `/upload/init` 返回 `mode=proxy`，记录落本地 | 检查对象存储凭据/桶/端点是否齐全（未就绪会自动回退本地），或是否设置了 `CSD_STORAGE_PRIORITY=local` |
 | 分享链接仅登录用户但访客打不开 | 落地页提示需登录，预览/下载/租约返回 403 | 属开放对象限制；访客登录后访问，或由分享者在「设置」中改为所有人 |
+| 多匙认证返回 401「接入凭证未通过验证」 | 证书/证据签名、`S`/`cert_id`/`feat` 或时钟不一致 | 核对客户端 `pk_A`、证书 `rule_bits`/`pk_c`/`channel` 与 `file_id`；确认使用 challenge 返回的 `pk_a` 与 `server_time` 计算，且 `ts` 偏差在 ±300 秒内 |
+| 多匙认证返回 409「接入验证已过期，请重试」 | challenge 或 B_token 已过期/已核销/重放 | 重新获取 challenge 并重新合成 proof；浏览器 SDK 默认自动重试一次，其他客户端按 `retryable=true` 退避重试 |
+| 多匙认证返回 403「接入凭证已不可用」 | 证书或渠道已撤销、策略已停用、`max_bytes` caveat 不满足 | 检查控制台撤销记录与策略状态；如为轮换导致，用新 `sk_A` 重新签发证书并更新客户端配置 |
 | 登录页提示邮箱验证不可用 | 页面提示“邮箱验证暂不可用” | 使用账号密码登录；邮箱验证需要对应的收件扩展与邮件配置 |
 | 后台监控部分数据不可用 | 监控页提示部分数据暂不可用 | 不影响文件读写；检查缓存服务与后台任务运行状态 |
 | 访问 `/install/` 被拦截 | 存在 `install.lock` | 这是预期行为；如需重装先备份数据并移除锁文件 |
@@ -334,7 +370,7 @@ php tests/tools/app-bench.php lease-download --workers=4 --downloads=8 --size=5
 ### 13.3 数据权威与可重建边界
 
 - **数据库是资源与业务的权威来源**：文件与目录条目、归属、配额、订单、分享链接及其对象清单、分享空间配置、文件备注/星标与审计记录以数据库为准。对象存储中的字节是文件内容权威来源；数据库记录的大小字段保留 6 位小数，与对象实际字节存在不超过 1 KB 的换算误差，下载鉴权按此容差处理。
-- **缓存服务中的状态可重建**：会话、限流窗口、上传会话、下载租约进度与限速令牌、队列与监控分钟桶均可丢失后重建。清理缓存会导致用户重新登录、未完成上传失效，但不会损坏已落库的文件。
+- **缓存服务中的状态可重建**：会话、限流窗口、上传会话、下载租约进度与限速令牌、队列与监控分钟桶、多匙 challenge/B_token 一次性核销记录（`csd:mk:*`，TTL 60s）均可丢失后重建。清理缓存会导致用户重新登录、未完成上传失效与未核销的多匙认证过期，但不会损坏已落库的文件。多匙 `mk_policies`/`mk_revocations` 是策略与撤销的权威数据；`sk_A/sk_B/sk_c` 不属于本站数据。
 - **后台任务是最终一致性的组成部分**：ZIP 打包、回收站到期清理、缩略图生成、审计补写与订单对账由 `bin/worker.php` 承载。守护进程未运行时，这些动作不会自动完成。
 - **审计双写有回退通道**：写库失败时落 `audit-fallback.jsonl`，由 `FlushAuditFallbackJob` 或 `bin/audit-search.php` 补写；排障时应同时检查数据库与回退文件。
 

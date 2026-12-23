@@ -352,6 +352,7 @@ textarea.ui-field__control { min-height: 90px; resize: vertical; }
   width: min(100%, 460px); background: var(--surface-1); border: 1px solid var(--border);
   border-top: 3px solid var(--accent); border-radius: var(--radius-m); padding: var(--space-6);
   box-shadow: var(--shadow-2);
+  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain;
 }
 .ui-modal h2 { font-size: 20px; margin-bottom: var(--space-3); }
 .ui-modal__actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); }

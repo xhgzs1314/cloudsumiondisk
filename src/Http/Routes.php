@@ -18,6 +18,7 @@ use App\Controllers\InstallController;
 use App\Controllers\LeaseController;
 use App\Controllers\MailController;
 use App\Controllers\MainController;
+use App\Controllers\MultiKeyController;
 use App\Controllers\PaymentController;
 use App\Controllers\PreviewController;
 use App\Controllers\ShareController;
@@ -42,6 +43,8 @@ final class Routes
         $r[] = ['methods' => ['GET'], 'path' => '/main/index.php', 'handler' => [MainController::class, 'index']];
         $r[] = ['methods' => ['GET'], 'path' => '/api-docs.php', 'handler' => [DocsController::class, 'api']];
         $r[] = ['methods' => ['GET'], 'path' => '/apidoc.php', 'handler' => [DocsController::class, 'api']];
+        $r[] = ['methods' => ['GET'], 'path' => '/multikey-docs.php', 'handler' => [DocsController::class, 'multiKey']];
+        $r[] = ['methods' => ['GET'], 'path' => '/multikey-docs/download.php', 'handler' => [DocsController::class, 'downloadExample']];
 
         // ---------- WebDAV（P3 F-11） ----------
         $r[] = ['methods' => ['OPTIONS', 'GET', 'HEAD', 'PUT', 'DELETE', 'PROPFIND', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK'], 'path' => '#^/dav(?:/.*)?$#', 'handler' => [DavController::class, 'handle']];
@@ -66,6 +69,12 @@ final class Routes
         $r[] = ['methods' => ['GET'], 'path' => '/files/index.php', 'handler' => [DownloadController::class, 'index']];
         $r[] = ['methods' => ['GET'], 'path' => '/files/preview.php', 'handler' => [PreviewController::class, 'show']];
         $r[] = ['methods' => ['GET'], 'path' => '/files/lease.php', 'handler' => [LeaseController::class, 'lease']];
+        // ---------- 多匙（MultiKey）V1 ----------
+        $r[] = ['methods' => ['GET'], 'path' => '/files/mk-challenge.php', 'handler' => [MultiKeyController::class, 'challenge'], 'middleware' => ['same-origin']];
+        $r[] = ['methods' => ['POST'], 'path' => '/files/mk-auth.php', 'handler' => [MultiKeyController::class, 'auth'], 'middleware' => ['same-origin', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/multikey/config.php', 'handler' => [MultiKeyController::class, 'configSave'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/multikey/rotate.php', 'handler' => [MultiKeyController::class, 'rotate'], 'middleware' => ['console', 'csrf']];
+        $r[] = ['methods' => ['POST'], 'path' => '/console/multikey/revoke.php', 'handler' => [MultiKeyController::class, 'revoke'], 'middleware' => ['console', 'csrf']];
         $r[] = ['methods' => ['GET'], 'path' => '/files/export.php', 'handler' => [ConsoleToolController::class, 'exportDownload'], 'middleware' => ['console']];
         $r[] = ['methods' => ['POST'], 'path' => '/files/updatepz.php', 'handler' => [FilesController::class, 'updatePz'], 'middleware' => ['same-origin']];
         $r[] = ['methods' => ['POST'], 'path' => '/files/getauth/index.php', 'handler' => [FilesController::class, 'zipAuth'], 'middleware' => ['admin']];

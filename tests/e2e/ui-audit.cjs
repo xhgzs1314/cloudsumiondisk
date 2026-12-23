@@ -37,6 +37,7 @@ const PAGES = [
   { name: 'share-link', path: '/shared/aabbccdd11223344aabbccdd11223344', gateCookie: false, expect: '云端归档规范.md' },
   { name: 'share-link-expired', path: '/shared/ffeeddcc55667788ffeeddcc55667788', gateCookie: false, expect: '已过期' },
   { name: 'api-docs', path: '/api-docs.php', gateCookie: false, expect: 'API 文档' },
+  { name: 'multikey-docs', path: '/multikey-docs.php', gateCookie: false, expect: '多匙（MultiKey V1）开发者接入指南' },
   { name: 'admin-home', path: '/tests/e2e/admin-preview.php?page=index', gateCookie: false },
   { name: 'admin-settings', path: '/tests/e2e/admin-preview.php?page=pzsetting&s=mail', gateCookie: false },
   { name: 'admin-files', path: '/tests/e2e/admin-preview.php?page=file&s=allfiles', gateCookie: false },

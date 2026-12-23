@@ -6,3 +6,4 @@ storage/s3-bench/
 storage/test-mock-s3/
 storage/test-tmp/
 private/logs/*
+examples/multikey/rust/target/
